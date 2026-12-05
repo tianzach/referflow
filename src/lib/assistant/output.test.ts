@@ -171,6 +171,94 @@ describe("AC4: matchScore must be an integer from 0 to 100", () => {
   });
 });
 
+type ListField = "strengths" | "gaps" | "prepChecklist";
+const LIST_FIELDS: ListField[] = ["strengths", "gaps", "prepChecklist"];
+
+/** `n` distinct, valid list items. */
+function items(n: number): string[] {
+  return Array.from({ length: n }, (_, i) => `Item ${i + 1}`);
+}
+
+/** `valid` with `item` put first in `field`, so it is reported at `<field>.0`. */
+function withFirstItem(field: ListField, item: string) {
+  return { ...valid, [field]: [item, ...valid[field]] };
+}
+
+describe("AC5: blurb 1–600 chars, strengths/gaps ≤ 5, prepChecklist 3–10, items 1–200, trimmed first", () => {
+  it.each([
+    ["1 character", "A"],
+    ["600 characters", "x".repeat(600)],
+  ])("accepts a blurb of %s", (_label, blurb) => {
+    expect(parseAssistantOutput(raw({ ...valid, blurb }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb },
+    });
+  });
+
+  it.each([
+    ["empty", ""],
+    ["only whitespace", "  \n\t "],
+    ["601 characters", "x".repeat(601)],
+  ])("rejects a blurb that is %s", (_label, blurb) => {
+    expect(parseAssistantOutput(raw({ ...valid, blurb }))).toEqual(mismatch("blurb"));
+  });
+
+  it("trims the blurb before checking its length", () => {
+    const blurb = "x".repeat(600);
+    expect(parseAssistantOutput(raw({ ...valid, blurb: `  ${blurb}\n ` }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb },
+    });
+  });
+
+  it.each([
+    ["strengths", 0],
+    ["strengths", 5],
+    ["gaps", 0],
+    ["gaps", 5],
+    ["prepChecklist", 3],
+    ["prepChecklist", 10],
+  ] as const)("accepts %s with %d items", (field, n) => {
+    const value = { ...valid, [field]: items(n) };
+    expect(parseAssistantOutput(raw(value))).toEqual({ ok: true, value });
+  });
+
+  it.each([
+    ["strengths", 6],
+    ["gaps", 6],
+    ["prepChecklist", 0],
+    ["prepChecklist", 2],
+    ["prepChecklist", 11],
+  ] as const)("rejects %s with %d items", (field, n) => {
+    expect(parseAssistantOutput(raw({ ...valid, [field]: items(n) }))).toEqual(mismatch(field));
+  });
+
+  it.each(LIST_FIELDS)("accepts a 200-character item in %s", (field) => {
+    const value = withFirstItem(field, "y".repeat(200));
+    expect(parseAssistantOutput(raw(value))).toEqual({ ok: true, value });
+  });
+
+  it.each(
+    LIST_FIELDS.flatMap((field) => [
+      [field, "empty", ""],
+      [field, "only whitespace", "   "],
+      [field, "201 characters", "y".repeat(201)],
+    ]),
+  )("rejects an item in %s that is %s", (field, _label, item) => {
+    expect(parseAssistantOutput(raw(withFirstItem(field as ListField, item)))).toEqual(
+      mismatch(`${field}.0`),
+    );
+  });
+
+  it.each(LIST_FIELDS)("trims items in %s before checking their length", (field) => {
+    const item = "y".repeat(200);
+    expect(parseAssistantOutput(raw(withFirstItem(field, ` ${item}\t`)))).toEqual({
+      ok: true,
+      value: withFirstItem(field, item),
+    });
+  });
+});
+
 describe("AC7: a failure result never contains the raw model text", () => {
   it.each([
     ["prose", `The candidate ${CANARY} is a strong fit.`],
