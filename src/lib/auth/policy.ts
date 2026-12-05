@@ -1,5 +1,5 @@
 import { RequestStatus, Role } from "@/generated/prisma/enums";
-import type { PrivateNoteModel } from "@/generated/prisma/models";
+import type { PrivateNoteModel, ReferrerProfileModel } from "@/generated/prisma/models";
 import { partyOf, type Actor, type RequestParties } from "@/lib/referrals/parties";
 
 /** The session user (`{ id, role }`) that every policy check is made for. */
@@ -64,4 +64,12 @@ export function canReadPrivateNote(
 /** Only the assigned referrer adds private notes to a request, in any status (AC5). */
 export function canWritePrivateNote(user: SessionUser, request: RequestParties): PolicyResult {
   return allowIf(isAssignedReferrer(user, request));
+}
+
+/** A referrer edits only their own companies, quota and availability (AC6). */
+export function canEditReferrerProfile(
+  user: SessionUser,
+  profile: Pick<ReferrerProfileModel, "userId">,
+): PolicyResult {
+  return allowIf(user.role === Role.REFERRER && user.id === profile.userId);
 }
