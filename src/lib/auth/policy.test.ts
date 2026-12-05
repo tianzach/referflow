@@ -4,6 +4,7 @@ import {
   canEditReferrerProfile,
   canReadFeedback,
   canReadPrivateNote,
+  canSubmitRequest,
   canViewRequest,
   canWriteFeedback,
   canWritePrivateNote,
@@ -151,5 +152,15 @@ describe("AC6: canEditReferrerProfile allows only the referrer the profile belon
     ["a CANDIDATE with the referrer's id", { id: referrer.id, role: Role.CANDIDATE }],
   ])("%s is FORBIDDEN", (_label, user) => {
     expect(canEditReferrerProfile(user, profile)).toEqual(FORBIDDEN);
+  });
+});
+
+describe("AC7: canSubmitRequest allows only candidates", () => {
+  it.each([candidate, otherCandidate])("candidate $id may submit", (user) => {
+    expect(canSubmitRequest(user)).toEqual(ALLOWED);
+  });
+
+  it.each([referrer, otherReferrer])("referrer $id is FORBIDDEN", (user) => {
+    expect(canSubmitRequest(user)).toEqual(FORBIDDEN);
   });
 });
