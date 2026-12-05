@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Role } from "@/generated/prisma/enums";
-import { canReadFeedback, canViewRequest, type SessionUser } from "./policy";
+import { RequestStatus, Role } from "@/generated/prisma/enums";
+import { canReadFeedback, canViewRequest, canWriteFeedback, type SessionUser } from "./policy";
+
+const { PENDING, APPROVED, DECLINED, REFERRED, INTERVIEWING, OFFER, CLOSED } = RequestStatus;
 
 // Fixtures: one request from candidate-1 to referrer-1. The "other" users are unrelated to it.
 const candidate: SessionUser = { id: "candidate-1", role: Role.CANDIDATE };
@@ -10,8 +12,14 @@ const otherReferrer: SessionUser = { id: "referrer-2", role: Role.REFERRER };
 
 const request = { candidateId: candidate.id, referrerId: referrer.id };
 
+/** The same request, currently in `status`. */
+function requestIn(status: RequestStatus) {
+  return { ...request, status };
+}
+
 const ALLOWED = { ok: true };
 const FORBIDDEN = { ok: false, error: "FORBIDDEN" };
+const NOT_REFERRED_YET = { ok: false, error: "NOT_REFERRED_YET" };
 
 describe("AC1: canViewRequest allows only the owning candidate and the assigned referrer", () => {
   it.each([
@@ -52,5 +60,33 @@ describe("AC3: canReadFeedback follows the canViewRequest rule", () => {
   ])("%s → %o", (_label, user, expected) => {
     expect(canReadFeedback(user, request)).toEqual(expected);
     expect(canReadFeedback(user, request)).toEqual(canViewRequest(user, request));
+  });
+});
+
+describe("AC4: canWriteFeedback allows only the assigned referrer, once the request is referred", () => {
+  it.each([REFERRED, INTERVIEWING, OFFER, CLOSED])(
+    "the assigned referrer may write feedback on a %s request",
+    (status) => {
+      expect(canWriteFeedback(referrer, requestIn(status))).toEqual(ALLOWED);
+    },
+  );
+
+  it.each([PENDING, APPROVED, DECLINED])(
+    "the assigned referrer gets NOT_REFERRED_YET on a %s request",
+    (status) => {
+      expect(canWriteFeedback(referrer, requestIn(status))).toEqual(NOT_REFERRED_YET);
+    },
+  );
+
+  // FORBIDDEN wins over NOT_REFERRED_YET, so a user with no access never learns the stage.
+  describe.each([
+    ["the owning candidate", candidate],
+    ["another candidate", otherCandidate],
+    ["another referrer", otherReferrer],
+    ["a CANDIDATE with the referrer's id", { id: referrer.id, role: Role.CANDIDATE }],
+  ])("%s", (_label, user) => {
+    it.each(Object.values(RequestStatus))("is FORBIDDEN on a %s request", (status) => {
+      expect(canWriteFeedback(user, requestIn(status))).toEqual(FORBIDDEN);
+    });
   });
 });
