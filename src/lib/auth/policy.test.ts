@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
-import { canViewRequest, type SessionUser } from "./policy";
+import { canReadFeedback, canViewRequest, type SessionUser } from "./policy";
 
 // Fixtures: one request from candidate-1 to referrer-1. The "other" users are unrelated to it.
 const candidate: SessionUser = { id: "candidate-1", role: Role.CANDIDATE };
@@ -38,5 +38,19 @@ describe("AC2: role and id must both match", () => {
   it("a CANDIDATE whose id equals referrerId is FORBIDDEN", () => {
     const user = { id: referrer.id, role: Role.CANDIDATE };
     expect(canViewRequest(user, request)).toEqual(FORBIDDEN);
+  });
+});
+
+describe("AC3: canReadFeedback follows the canViewRequest rule", () => {
+  it.each([
+    ["the owning candidate", candidate, ALLOWED],
+    ["the assigned referrer", referrer, ALLOWED],
+    ["another candidate", otherCandidate, FORBIDDEN],
+    ["another referrer", otherReferrer, FORBIDDEN],
+    ["a REFERRER with the candidate's id", { id: candidate.id, role: Role.REFERRER }, FORBIDDEN],
+    ["a CANDIDATE with the referrer's id", { id: referrer.id, role: Role.CANDIDATE }, FORBIDDEN],
+  ])("%s → %o", (_label, user, expected) => {
+    expect(canReadFeedback(user, request)).toEqual(expected);
+    expect(canReadFeedback(user, request)).toEqual(canViewRequest(user, request));
   });
 });
