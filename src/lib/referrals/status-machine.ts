@@ -1,6 +1,7 @@
-import { RequestStatus, Role } from "@/generated/prisma/enums";
+import { RequestStatus } from "@/generated/prisma/enums";
+import { partyOf, type Actor, type Party } from "./parties";
 
-export type Actor = { id: string; role: Role };
+export type { Actor } from "./parties";
 
 export type RequestRef = {
   id: string;
@@ -23,9 +24,6 @@ export type StatusChangeRecord = {
 
 export type TransitionResult =
   { ok: true; change: StatusChangeRecord } | { ok: false; error: TransitionError };
-
-/** Who, relative to a request, may perform a move. */
-type Party = "owner" | "assignedReferrer";
 
 const { PENDING, APPROVED, DECLINED, REFERRED, INTERVIEWING, OFFER, CLOSED } = RequestStatus;
 
@@ -56,12 +54,6 @@ const RULES: Partial<Record<RequestStatus, Partial<Record<RequestStatus, Party[]
 
 export function isTerminal(status: RequestStatus): boolean {
   return RULES[status] === undefined;
-}
-
-function partyOf(request: RequestRef, actor: Actor): Party | null {
-  if (actor.role === Role.CANDIDATE && actor.id === request.candidateId) return "owner";
-  if (actor.role === Role.REFERRER && actor.id === request.referrerId) return "assignedReferrer";
-  return null;
 }
 
 export function transition(
