@@ -24,11 +24,24 @@ function pathOf(path: readonly PropertyKey[]): string {
   return path.length === 0 ? "(root)" : path.map(String).join(".");
 }
 
+const FENCE = "```";
+
+/**
+ * Unwraps output that is one ```json or bare ``` block from start to end (decision 1a). Anything
+ * else comes back unchanged, so prose around a fence still fails `JSON.parse`. Plain string checks
+ * rather than a backtracking regex, because the input is untrusted.
+ */
+function unfence(raw: string): string {
+  const text = raw.trim();
+  if (!text.startsWith(FENCE) || !text.endsWith(FENCE)) return text;
+  return text.slice(FENCE.length, -FENCE.length).replace(/^json/i, "");
+}
+
 /** Model output is untrusted input: parse and validate it before it reaches the UI or the DB. */
 export function parseAssistantOutput(raw: string): ParseAssistantOutputResult {
   let json: unknown;
   try {
-    json = JSON.parse(raw);
+    json = JSON.parse(unfence(raw));
   } catch {
     // The SyntaxError message quotes the input, so it must not travel with the result (AC7).
     return { ok: false, error: "INVALID_JSON" };
