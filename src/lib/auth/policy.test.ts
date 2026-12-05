@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { Role } from "@/generated/prisma/enums";
+import { canViewRequest, type SessionUser } from "./policy";
+
+// Fixtures: one request from candidate-1 to referrer-1. The "other" users are unrelated to it.
+const candidate: SessionUser = { id: "candidate-1", role: Role.CANDIDATE };
+const referrer: SessionUser = { id: "referrer-1", role: Role.REFERRER };
+const otherCandidate: SessionUser = { id: "candidate-2", role: Role.CANDIDATE };
+const otherReferrer: SessionUser = { id: "referrer-2", role: Role.REFERRER };
+
+const request = { candidateId: candidate.id, referrerId: referrer.id };
+
+const ALLOWED = { ok: true };
+const FORBIDDEN = { ok: false, error: "FORBIDDEN" };
+
+describe("AC1: canViewRequest allows only the owning candidate and the assigned referrer", () => {
+  it.each([
+    ["the owning candidate", candidate],
+    ["the assigned referrer", referrer],
+  ])("%s may view it", (_label, user) => {
+    expect(canViewRequest(user, request)).toEqual(ALLOWED);
+  });
+
+  it.each([
+    ["another candidate", otherCandidate],
+    ["another referrer", otherReferrer],
+  ])("%s is FORBIDDEN", (_label, user) => {
+    expect(canViewRequest(user, request)).toEqual(FORBIDDEN);
+  });
+});
+
+describe("AC2: role and id must both match", () => {
+  it("a REFERRER whose id equals candidateId is FORBIDDEN", () => {
+    const user = { id: candidate.id, role: Role.REFERRER };
+    expect(canViewRequest(user, request)).toEqual(FORBIDDEN);
+  });
+
+  it("a CANDIDATE whose id equals referrerId is FORBIDDEN", () => {
+    const user = { id: referrer.id, role: Role.CANDIDATE };
+    expect(canViewRequest(user, request)).toEqual(FORBIDDEN);
+  });
+});
