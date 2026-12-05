@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RequestStatus, Role } from "@/generated/prisma/enums";
 import {
+  canEditReferrerProfile,
   canReadFeedback,
   canReadPrivateNote,
   canViewRequest,
@@ -133,5 +134,22 @@ describe("AC5: private notes are readable by their author and writable by the as
     ])("%s is FORBIDDEN", (_label, user) => {
       expect(canWritePrivateNote(user, request)).toEqual(FORBIDDEN);
     });
+  });
+});
+
+describe("AC6: canEditReferrerProfile allows only the referrer the profile belongs to", () => {
+  // referrer-1's profile.
+  const profile = { userId: referrer.id };
+
+  it("its referrer may edit it", () => {
+    expect(canEditReferrerProfile(referrer, profile)).toEqual(ALLOWED);
+  });
+
+  it.each([
+    ["another referrer", otherReferrer],
+    ["a candidate", candidate],
+    ["a CANDIDATE with the referrer's id", { id: referrer.id, role: Role.CANDIDATE }],
+  ])("%s is FORBIDDEN", (_label, user) => {
+    expect(canEditReferrerProfile(user, profile)).toEqual(FORBIDDEN);
   });
 });
