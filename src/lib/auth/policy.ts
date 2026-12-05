@@ -19,6 +19,11 @@ function isAssignedReferrer(user: SessionUser, request: RequestParties): boolean
   return partyOf(request, user) === "assignedReferrer";
 }
 
+/** `user` is the referrer with this id. Like partyOf, the role must match as well as the id. */
+function isReferrer(user: SessionUser, referrerId: string): boolean {
+  return user.role === Role.REFERRER && user.id === referrerId;
+}
+
 /** The owning candidate and the assigned referrer may see a request; nobody else (AC1, AC2). */
 export function canViewRequest(user: SessionUser, request: RequestParties): PolicyResult {
   return allowIf(partyOf(request, user) !== null);
@@ -50,15 +55,12 @@ export function canWriteFeedback(
   return { ok: true };
 }
 
-/**
- * A private note is for its author only, never the candidate (AC5). Notes are referrer-only, so the
- * role must match as well as the id.
- */
+/** A private note is for its (referrer) author only, never the candidate (AC5). */
 export function canReadPrivateNote(
   user: SessionUser,
   note: Pick<PrivateNoteModel, "authorId">,
 ): PolicyResult {
-  return allowIf(user.role === Role.REFERRER && user.id === note.authorId);
+  return allowIf(isReferrer(user, note.authorId));
 }
 
 /** Only the assigned referrer adds private notes to a request, in any status (AC5). */
@@ -71,5 +73,5 @@ export function canEditReferrerProfile(
   user: SessionUser,
   profile: Pick<ReferrerProfileModel, "userId">,
 ): PolicyResult {
-  return allowIf(user.role === Role.REFERRER && user.id === profile.userId);
+  return allowIf(isReferrer(user, profile.userId));
 }
