@@ -164,3 +164,77 @@ Commits:
 
 The Agent SDK call, the route handler that streams it, and any UI. They come in a later issue,
 which imports `parseAssistantOutput` and `assistantOutputSchema`.
+
+## Outcome (after Implement)
+
+All six cycles landed in the planned order (AC1, AC3 + AC7, AC2, AC4, AC5, AC6), plus one refactor.
+Each red result below is `output.test.ts` run at that commit on Node 24. Each green result also
+includes the full suite.
+
+| Commit    | Step         | Result                                                                                                |
+| --------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| `281c817` | plan         | 4 `[decision]` items settled at the checkpoint (all (a), by Zichen Tian)                              |
+| `1634f42` | C1 🔴 AC1    | suite fails: `Cannot find module './output'`                                                          |
+| `eb47436` | C1 🟢        | 3/3, suite 124/124                                                                                    |
+| `c4744a5` | C2 🔴 AC3+7  | 19 failed (`SyntaxError` / `ZodError` thrown instead of a failure result), 3 passed                   |
+| `aa07c80` | C2 🟢        | 22/22, suite 143/143                                                                                  |
+| `7f5d305` | C3 🔴 AC2    | 7 failed (`expected { ok: false, error: 'INVALID_JSON' } to deeply equal { ok: true, … }`), 27 passed |
+| `20bb581` | C3 🟢        | 34/34, suite 155/155                                                                                  |
+| `c18952a` | C3 guard     | 35/35; fails (1) with the `endsWith` check removed (see below)                                        |
+| `b579a96` | C4 🔴 AC4    | 6 failed (out-of-range / fractional scores came back `ok: true`), 41 passed                           |
+| `085f4b5` | C4 🟢        | 47/47, suite 168/168                                                                                  |
+| `8fbbe35` | C5 🔴 AC5    | 21 failed (limits not enforced, values untrimmed), 58 passed                                          |
+| `48297a1` | C5 🟢        | 79/79, suite 200/200                                                                                  |
+| `b7dd167` | C6 🔴 AC6    | 19 failed (control characters kept; length checked before removal), 81 passed                         |
+| `c7bd9f9` | C6 🟢        | 100/100, suite 221/221                                                                                |
+| `c48124f` | R            | 100/100: `cleanText(maxLength)` replaces the repeated `overwrite → trim → min → max` chain            |
+| `a808c7a` | architecture | `src/lib/assistant/` added to the domain row of the layer table                                       |
+
+### Mutation checks
+
+Each check broke the code that had just turned green, ran the file, then reverted. `git diff` was
+checked clean before every green commit.
+
+| Cycle | Mutation                                                             | Failed |
+| ----- | -------------------------------------------------------------------- | ------ |
+| C1    | `z.object` → `z.looseObject` (keeps unknown keys)                    | 1      |
+| C2    | `SyntaxError` text added to the `INVALID_JSON` result (AC7)          | 9      |
+| C2    | paths joined with `/` and no `"(root)"` label (AC3)                  | 6      |
+| C3    | `json` info string not stripped                                      | 6      |
+| C3    | `endsWith(```)` check removed                                        | **0**  |
+| C3    | same, after the guard commit `c18952a`                               | 1      |
+| C4    | `max(101)`                                                           | 1      |
+| C4    | `z.number()` instead of `z.int()`                                    | 1      |
+| C5    | list item `.min(1).max(200).trim()` (trim after the checks)          | 6      |
+| C5    | `prepChecklist` `min(2)`                                             | 1      |
+| C6    | `/\p{Cc}/gu` (no `\n`/`\t` exception)                                | 2      |
+| C6    | blurb `overwrite(strip)` moved after `max(600)` (breaks decision 2a) | 3      |
+
+### What differed from the plan
+
+- **The C2 red failed on thrown errors, not assertions.** The plan predicted this. C1's minimum green
+  called `JSON.parse` and `schema.parse` without catching anything. The red is still informative:
+  the bare-word case threw `"CANARY-7f3a9c" is not valid JSON`, which is the leak AC7 forbids.
+- **One mutation survived.** Removing the `endsWith` check in `unfence()` broke nothing: the
+  "unclosed fence" guard still failed `JSON.parse` because slicing three characters off its end left
+  invalid JSON. A closing fence one backtick short (` ```json … `` `) is different: that slice turns
+  it into valid JSON. Commit `c18952a` adds this case as a guard. It passes against the green code
+  and fails without the check. It is a separate test-only commit, so the green commit before it
+  stays as it was.
+- **Fence unwrapping uses string checks, not a regex.** The obvious pattern
+  `/^```(?:json)?\s*([\s\S]*?)\s*```$/` can backtrack quadratically on long whitespace runs in
+  untrusted input (reasoned from the overlapping `[\s\S]*?` and `\s*`, not benchmarked).
+- **Control-character regex:** `/(?![\n\t])\p{Cc}/gu` avoids literal control-character ranges, so it
+  also stays clear of ESLint's `no-control-regex`.
+
+### Decisions and open questions
+
+All four `[decision]` items were settled before any test was written: 1a, 2a, 3a and 4a. None is
+`UNRESOLVED`. Decision 4a leaves Unicode format characters (bidi overrides, zero-width) in place. A
+guard test pins this, and a follow-up issue can change it.
+
+### Final state
+
+Lint, typecheck and `format:check` are clean. Tests: 221/221 (100 in `output.test.ts`). Coverage
+from `npx vitest run --coverage`: 100% statements, branches, functions and lines on all of
+`src/lib/**`. That includes `output.ts`, so the DoD's 100% line-coverage requirement is met.
