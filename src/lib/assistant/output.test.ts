@@ -145,6 +145,32 @@ describe("AC3: INVALID_JSON for text that isn't JSON, SCHEMA_MISMATCH with field
   });
 });
 
+describe("AC4: matchScore must be an integer from 0 to 100", () => {
+  it.each([0, 1, 78, 99, 100])("accepts %d", (matchScore) => {
+    expect(parseAssistantOutput(raw({ ...valid, matchScore }))).toEqual({
+      ok: true,
+      value: { ...valid, matchScore },
+    });
+  });
+
+  it("accepts 78.0, which JSON.parse reads as the integer 78", () => {
+    const text = raw(valid).replace('"matchScore":78', '"matchScore":78.0');
+    expect(text).toContain("78.0");
+    expect(parseAssistantOutput(text)).toEqual({ ok: true, value: valid });
+  });
+
+  it.each([
+    ["a fraction", 78.5],
+    ["a negative fraction", -0.5],
+    ["just above 100", 100.1],
+    ["below 0", -1],
+    ["above 100", 101],
+    ["a percentage-like 1000", 1000],
+  ])("rejects %s (%d)", (_label, matchScore) => {
+    expect(parseAssistantOutput(raw({ ...valid, matchScore }))).toEqual(mismatch("matchScore"));
+  });
+});
+
 describe("AC7: a failure result never contains the raw model text", () => {
   it.each([
     ["prose", `The candidate ${CANARY} is a strong fit.`],
