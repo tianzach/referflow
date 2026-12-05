@@ -259,6 +259,92 @@ describe("AC5: blurb 1–600 chars, strengths/gaps ≤ 5, prepChecklist 3–10, 
   });
 });
 
+describe("AC6: removes control characters other than newline and tab from every string", () => {
+  // Decision 4a: Unicode category Cc (C0, DEL, C1) minus \n and \t.
+  it.each([
+    ["NUL", "\u0000"],
+    ["BEL", "\u0007"],
+    ["backspace", "\b"],
+    ["vertical tab", "\v"],
+    ["form feed", "\f"],
+    ["carriage return", "\r"],
+    ["ESC", "\u001b"],
+    ["unit separator", "\u001f"],
+    ["DEL", "\u007f"],
+    ["C1 next-line", "\u0085"],
+    ["C1 CSI", "\u009b"],
+  ])("removes %s from the blurb", (_label, char) => {
+    expect(parseAssistantOutput(raw({ ...valid, blurb: `Strong${char} candidate.` }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb: "Strong candidate." },
+    });
+  });
+
+  it("removes only the ESC of an ANSI colour sequence", () => {
+    const blurb = "\u001b[31mRed\u001b[0m flag";
+    expect(parseAssistantOutput(raw({ ...valid, blurb }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb: "[31mRed[0m flag" },
+    });
+  });
+
+  it("turns CRLF line endings into LF", () => {
+    expect(parseAssistantOutput(raw({ ...valid, blurb: "Line one.\r\nLine two." }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb: "Line one.\nLine two." },
+    });
+  });
+
+  it("keeps newlines and tabs inside a string", () => {
+    const blurb = "Line one.\n\tLine two.";
+    expect(parseAssistantOutput(raw({ ...valid, blurb }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb },
+    });
+  });
+
+  it.each(LIST_FIELDS)("removes control characters from items in %s", (field) => {
+    expect(parseAssistantOutput(raw(withFirstItem(field, "\u0007Mock\u0000 interview")))).toEqual({
+      ok: true,
+      value: withFirstItem(field, "Mock interview"),
+    });
+  });
+
+  // Decision 4a: invisible format characters (category Cf) are not control characters.
+  it("keeps zero-width and bidi format characters", () => {
+    const blurb = "Zero​width and ‮reversed";
+    expect(parseAssistantOutput(raw({ ...valid, blurb }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb },
+    });
+  });
+
+  // Decision 2a: remove control characters, then trim, then check lengths.
+  it("rejects a string made only of control characters and whitespace", () => {
+    expect(parseAssistantOutput(raw({ ...valid, blurb: "\u0000 \u0007\r" }))).toEqual(
+      mismatch("blurb"),
+    );
+    expect(parseAssistantOutput(raw(withFirstItem("gaps", "\u001b\u0000")))).toEqual(
+      mismatch("gaps.0"),
+    );
+  });
+
+  it("trims whitespace that control characters were hiding", () => {
+    expect(parseAssistantOutput(raw({ ...valid, blurb: "\u0000 Hello. \u0007" }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb: "Hello." },
+    });
+  });
+
+  it("checks the length after removing control characters", () => {
+    const blurb = "x".repeat(600);
+    expect(parseAssistantOutput(raw({ ...valid, blurb: `${blurb}\u0000\u0000\u0000` }))).toEqual({
+      ok: true,
+      value: { ...valid, blurb },
+    });
+  });
+});
+
 describe("AC7: a failure result never contains the raw model text", () => {
   it.each([
     ["prose", `The candidate ${CANARY} is a strong fit.`],
