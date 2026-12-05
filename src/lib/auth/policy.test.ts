@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { RequestStatus, Role } from "@/generated/prisma/enums";
-import { canReadFeedback, canViewRequest, canWriteFeedback, type SessionUser } from "./policy";
+import {
+  canReadFeedback,
+  canReadPrivateNote,
+  canViewRequest,
+  canWriteFeedback,
+  canWritePrivateNote,
+  type SessionUser,
+} from "./policy";
 
 const { PENDING, APPROVED, DECLINED, REFERRED, INTERVIEWING, OFFER, CLOSED } = RequestStatus;
 
@@ -87,6 +94,44 @@ describe("AC4: canWriteFeedback allows only the assigned referrer, once the requ
   ])("%s", (_label, user) => {
     it.each(Object.values(RequestStatus))("is FORBIDDEN on a %s request", (status) => {
       expect(canWriteFeedback(user, requestIn(status))).toEqual(FORBIDDEN);
+    });
+  });
+});
+
+describe("AC5: private notes are readable by their author and writable by the assigned referrer", () => {
+  // A note referrer-1 wrote on candidate-1's request.
+  const note = { authorId: referrer.id };
+
+  describe("canReadPrivateNote", () => {
+    it("the author may read it", () => {
+      expect(canReadPrivateNote(referrer, note)).toEqual(ALLOWED);
+    });
+
+    it.each([
+      ["the owning candidate", candidate],
+      ["another candidate", otherCandidate],
+      ["another referrer", otherReferrer],
+      ["a CANDIDATE with the author's id", { id: referrer.id, role: Role.CANDIDATE }],
+    ])("%s is FORBIDDEN", (_label, user) => {
+      expect(canReadPrivateNote(user, note)).toEqual(FORBIDDEN);
+    });
+  });
+
+  describe("canWritePrivateNote", () => {
+    it.each(Object.values(RequestStatus))(
+      "the assigned referrer may write one on a %s request",
+      (status) => {
+        expect(canWritePrivateNote(referrer, requestIn(status))).toEqual(ALLOWED);
+      },
+    );
+
+    it.each([
+      ["the owning candidate", candidate],
+      ["another candidate", otherCandidate],
+      ["another referrer", otherReferrer],
+      ["a CANDIDATE with the referrer's id", { id: referrer.id, role: Role.CANDIDATE }],
+    ])("%s is FORBIDDEN", (_label, user) => {
+      expect(canWritePrivateNote(user, request)).toEqual(FORBIDDEN);
     });
   });
 });
