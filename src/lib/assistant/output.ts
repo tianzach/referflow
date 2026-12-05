@@ -7,15 +7,23 @@ function stripControlChars(text: string): string {
   return text.replace(CONTROL_CHARS, "");
 }
 
+/**
+ * Model text, cleaned in this order (decision 2a): control characters removed (AC6), then trimmed,
+ * then checked to be 1 to `maxLength` characters (AC5).
+ */
+function cleanText(maxLength: number) {
+  return z.string().overwrite(stripControlChars).trim().min(1).max(maxLength);
+}
+
 /** One entry of `strengths`, `gaps` or `prepChecklist`. */
-const listItem = z.string().overwrite(stripControlChars).trim().min(1).max(200);
+const listItem = cleanText(200);
 
 /** The JSON analysis the AI referral assistant returns (PRD user story 3). */
 export const assistantOutputSchema = z.object({
   matchScore: z.int().min(0).max(100),
   strengths: z.array(listItem).max(5),
   gaps: z.array(listItem).max(5),
-  blurb: z.string().overwrite(stripControlChars).trim().min(1).max(600),
+  blurb: cleanText(600),
   prepChecklist: z.array(listItem).min(3).max(10),
 });
 
