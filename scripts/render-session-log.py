@@ -42,6 +42,12 @@ def tool_summary(name, inp):
         return f'{inp.get("subagent_type","")}: {inp.get("description","")}', inp.get("prompt", "")
     if name == "Skill":
         return inp.get("skill", ""), ""
+    if name.startswith("mcp__"):
+        # MCP tools: a short summary of the arguments as the title; evaluate() code as the body.
+        code = inp.get("function") or inp.get("code")
+        rest = {k: v for k, v in inp.items() if k not in ("function", "code")}
+        title = ", ".join(f"{k}={json.dumps(v)}" for k, v in rest.items())[:100]
+        return title, code if code else (json.dumps(inp, indent=2) if len(rest) > 2 else "")
     return "", json.dumps(inp)[:400]
 
 def main():
