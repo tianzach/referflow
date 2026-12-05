@@ -1,7 +1,7 @@
 name: CI
 
-# HW4 baseline: lint, format, typecheck, unit tests with coverage, dependency audit.
-# The full 8-stage pipeline (E2E, AI review, Vercel deploys) is added for Project 3.
+# Lint, format, typecheck, unit tests with coverage, Playwright E2E against a production build,
+# dependency audit. AI review and Vercel deploys are added later for Project 3.
 on:
   pull_request:
   push:
@@ -41,6 +41,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:coverage
+
+  e2e:
+    name: E2E (Playwright)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # playwright.config.ts builds the app and serves it with `next start` on port 3100.
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
 
   audit:
     name: Dependency audit
