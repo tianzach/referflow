@@ -1,4 +1,5 @@
-import { RequestStatus } from "@/generated/prisma/enums";
+import { RequestStatus, Role } from "@/generated/prisma/enums";
+import type { PrivateNoteModel } from "@/generated/prisma/models";
 import { partyOf, type Actor, type RequestParties } from "@/lib/referrals/parties";
 
 /** The session user (`{ id, role }`) that every policy check is made for. */
@@ -38,5 +39,25 @@ export function canWriteFeedback(
 ): PolicyResult<"FORBIDDEN" | "NOT_REFERRED_YET"> {
   if (partyOf(request, user) !== "assignedReferrer") return { ok: false, error: "FORBIDDEN" };
   if (!FEEDBACK_STATUSES.has(request.status)) return { ok: false, error: "NOT_REFERRED_YET" };
+  return { ok: true };
+}
+
+/**
+ * A private note is for its author only, never the candidate (AC5). Notes are referrer-only, so the
+ * role must match as well as the id.
+ */
+export function canReadPrivateNote(
+  user: SessionUser,
+  note: Pick<PrivateNoteModel, "authorId">,
+): PolicyResult {
+  if (user.role !== Role.REFERRER || user.id !== note.authorId) {
+    return { ok: false, error: "FORBIDDEN" };
+  }
+  return { ok: true };
+}
+
+/** Only the assigned referrer adds private notes to a request, in any status (AC5). */
+export function canWritePrivateNote(user: SessionUser, request: RequestParties): PolicyResult {
+  if (partyOf(request, user) !== "assignedReferrer") return { ok: false, error: "FORBIDDEN" };
   return { ok: true };
 }
