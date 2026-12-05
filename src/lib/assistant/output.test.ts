@@ -86,6 +86,7 @@ describe("AC2: accepts output wrapped in a ```json or bare ``` code fence", () =
     ["prose after the fence", `${fenced(raw(valid))}\nLet me know if you need changes.`],
     ["another info string", fenced(raw(valid), "js")],
     ["an unclosed fence", "```json\n" + raw(valid)],
+    ["a closing fence missing a backtick", fenced(raw(valid)).slice(0, -1)],
     ["two fenced blocks", `${fenced(raw(valid))}\n${fenced(raw(valid))}`],
   ])("returns INVALID_JSON for %s", (_label, text) => {
     expect(parseAssistantOutput(text)).toEqual(invalidJson);
