@@ -11,9 +11,36 @@ export const assistantOutputSchema = z.object({
 
 export type AssistantOutput = z.infer<typeof assistantOutputSchema>;
 
-export type ParseAssistantOutputResult = { ok: true; value: AssistantOutput };
+export type AssistantOutputError = "INVALID_JSON" | "SCHEMA_MISMATCH";
+
+/** Failures carry only an error code and field paths, never model text, so they are safe to log. */
+export type ParseAssistantOutputResult =
+  | { ok: true; value: AssistantOutput }
+  | { ok: false; error: "INVALID_JSON" }
+  | { ok: false; error: "SCHEMA_MISMATCH"; issues: string[] };
+
+/** `["prepChecklist", 2]` → `"prepChecklist.2"`; the empty path is `"(root)"` (decision 3a). */
+function pathOf(path: readonly PropertyKey[]): string {
+  return path.length === 0 ? "(root)" : path.map(String).join(".");
+}
 
 /** Model output is untrusted input: parse and validate it before it reaches the UI or the DB. */
 export function parseAssistantOutput(raw: string): ParseAssistantOutputResult {
-  return { ok: true, value: assistantOutputSchema.parse(JSON.parse(raw)) };
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    // The SyntaxError message quotes the input, so it must not travel with the result (AC7).
+    return { ok: false, error: "INVALID_JSON" };
+  }
+
+  const result = assistantOutputSchema.safeParse(json);
+  if (!result.success) {
+    return {
+      ok: false,
+      error: "SCHEMA_MISMATCH",
+      issues: result.error.issues.map((issue) => pathOf(issue.path)),
+    };
+  }
+  return { ok: true, value: result.data };
 }
