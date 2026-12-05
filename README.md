@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ReferFlow
 
-## Getting Started
+A referral and interview collaboration hub. **Candidates** submit structured referral requests
+(company, role, job description, resume link) and track each one through
+`Pending → Approved → Referred → Interviewing → Offer / Closed`. **Referrers** set the companies they
+cover and a monthly quota, work a review queue, and leave private notes plus feedback the candidate
+can see.
 
-First, run the development server:
+- Product scope: [`docs/PRD.md`](docs/PRD.md)
+- Architecture and domain model: [`docs/architecture.md`](docs/architecture.md)
+- Conventions for Claude Code and humans: [`CLAUDE.md`](CLAUDE.md)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```mermaid
+flowchart LR
+  C[Candidate] --> N[Next.js 16 App Router]
+  R[Referrer] --> N
+  N --> P[Policy layer<br/>src/lib/auth]
+  N --> D[Domain layer<br/>src/lib/referrals, src/lib/assistant]
+  N --> DB[(PostgreSQL 17<br/>Prisma 7)]
+  N --> AI[Claude Agent SDK]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run it
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Requires Node 24 (`.nvmrc`) and Docker.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm ci
+cp .env.example .env          # local Postgres credentials
+docker compose up -d          # Postgres 17
+npm run db:migrate
+npm run dev                   # http://localhost:3000
+```
 
-## Learn More
+| Command                                         | What it does                                      |
+| ----------------------------------------------- | ------------------------------------------------- |
+| `npm run lint && npm run typecheck && npm test` | Gates required before any task is done            |
+| `npm run test:coverage`                         | Vitest with a 70% coverage gate on `src/lib/**`   |
+| `npm run test:e2e`                              | Playwright E2E against a production build (:3100) |
 
-To learn more about Next.js, take a look at the following resources:
+## Claude Code setup in this repo
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Piece              | Where                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| Project memory     | [`CLAUDE.md`](CLAUDE.md), which imports the PRD, the architecture and `AGENTS.md`          |
+| Permissions        | [`.claude/settings.json`](.claude/settings.json): allow / ask / deny lists                 |
+| Skill `/tdd-issue` | [`.claude/skills/tdd-issue/`](.claude/skills/tdd-issue/): issue → strict TDD → PR, v1 → v2 |
+| MCP server         | [`.mcp.json`](.mcp.json): Playwright MCP ([setup](docs/hw5/mcp-playwright.md))             |
+| Session logs       | [`docs/session-logs/`](docs/session-logs/), rendered by `scripts/render-session-log.py`    |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Course deliverables (CS6983)
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **HW4, Claude Code workflow and TDD:** [`docs/hw4/README.md`](docs/hw4/README.md)
+- **HW5, custom skill and MCP integration:** [`docs/hw5/README.md`](docs/hw5/README.md), with the
+  retrospective in [`docs/hw5/retrospective.md`](docs/hw5/retrospective.md)
