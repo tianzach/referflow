@@ -29,6 +29,11 @@ function mismatch(...issues: string[]) {
 /** A marker that must never show up in a failure result (AC7). */
 const CANARY = "CANARY-7f3a9c";
 
+/** `body` inside a markdown code fence with the given info string, as models often reply (AC2). */
+function fenced(body: string, info = "json"): string {
+  return "```" + info + "\n" + body + "\n```";
+}
+
 describe("AC1: returns { ok: true, value } for a valid object and drops unknown keys", () => {
   it("returns the parsed analysis", () => {
     expect(parseAssistantOutput(raw(valid))).toEqual({ ok: true, value: valid });
@@ -54,6 +59,36 @@ describe("AC1: returns { ok: true, value } for a valid object and drops unknown 
       "prepChecklist",
       "strengths",
     ]);
+  });
+});
+
+describe("AC2: accepts output wrapped in a ```json or bare ``` code fence", () => {
+  it.each([
+    ["a ```json fence", fenced(raw(valid))],
+    ["a bare ``` fence", fenced(raw(valid), "")],
+    ["an upper-case ```JSON fence", fenced(raw(valid), "JSON")],
+    ["a fence around pretty-printed JSON", fenced(JSON.stringify(valid, null, 2))],
+    ["a fence with whitespace around it", `\n  ${fenced(raw(valid))}  \n\n`],
+    ["a fence on a single line", "```json " + raw(valid) + " ```"],
+  ])("accepts %s", (_label, text) => {
+    expect(parseAssistantOutput(text)).toEqual({ ok: true, value: valid });
+  });
+
+  it("still validates the fenced JSON", () => {
+    expect(parseAssistantOutput(fenced(raw({ ...valid, matchScore: "high" })))).toEqual(
+      mismatch("matchScore"),
+    );
+  });
+
+  // Decision 1a: only a fence around the whole output counts; anything else stays INVALID_JSON.
+  it.each([
+    ["prose before the fence", `Here is the analysis:\n${fenced(raw(valid))}`],
+    ["prose after the fence", `${fenced(raw(valid))}\nLet me know if you need changes.`],
+    ["another info string", fenced(raw(valid), "js")],
+    ["an unclosed fence", "```json\n" + raw(valid)],
+    ["two fenced blocks", `${fenced(raw(valid))}\n${fenced(raw(valid))}`],
+  ])("returns INVALID_JSON for %s", (_label, text) => {
+    expect(parseAssistantOutput(text)).toEqual(invalidJson);
   });
 });
 
