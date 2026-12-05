@@ -1,14 +1,21 @@
 import { z } from "zod";
 
+/** Unicode control characters (C0, DEL, C1: category Cc) except `\n` and `\t` (AC6, decision 4a). */
+const CONTROL_CHARS = /(?![\n\t])\p{Cc}/gu;
+
+function stripControlChars(text: string): string {
+  return text.replace(CONTROL_CHARS, "");
+}
+
 /** One entry of `strengths`, `gaps` or `prepChecklist`. */
-const listItem = z.string().trim().min(1).max(200);
+const listItem = z.string().overwrite(stripControlChars).trim().min(1).max(200);
 
 /** The JSON analysis the AI referral assistant returns (PRD user story 3). */
 export const assistantOutputSchema = z.object({
   matchScore: z.int().min(0).max(100),
   strengths: z.array(listItem).max(5),
   gaps: z.array(listItem).max(5),
-  blurb: z.string().trim().min(1).max(600),
+  blurb: z.string().overwrite(stripControlChars).trim().min(1).max(600),
   prepChecklist: z.array(listItem).min(3).max(10),
 });
 
