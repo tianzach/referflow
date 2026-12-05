@@ -1,3 +1,4 @@
+import { RequestStatus } from "@/generated/prisma/enums";
 import { partyOf, type Actor, type RequestParties } from "@/lib/referrals/parties";
 
 /** The session user (`{ id, role }`) that every policy check is made for. */
@@ -17,4 +18,25 @@ export function canViewRequest(user: SessionUser, request: RequestParties): Poli
 /** Interview feedback is candidate-visible: whoever may view the request may read it (AC3). */
 export function canReadFeedback(user: SessionUser, request: RequestParties): PolicyResult {
   return canViewRequest(user, request);
+}
+
+/** Statuses in which the request has been referred, as listed in issue #9 (AC4). */
+const FEEDBACK_STATUSES: ReadonlySet<RequestStatus> = new Set([
+  RequestStatus.REFERRED,
+  RequestStatus.INTERVIEWING,
+  RequestStatus.OFFER,
+  RequestStatus.CLOSED,
+]);
+
+/**
+ * Only the assigned referrer writes feedback, and only after referring (AC4). The party check comes
+ * first so a user without access never learns the request's stage.
+ */
+export function canWriteFeedback(
+  user: SessionUser,
+  request: RequestParties & { status: RequestStatus },
+): PolicyResult<"FORBIDDEN" | "NOT_REFERRED_YET"> {
+  if (partyOf(request, user) !== "assignedReferrer") return { ok: false, error: "FORBIDDEN" };
+  if (!FEEDBACK_STATUSES.has(request.status)) return { ok: false, error: "NOT_REFERRED_YET" };
+  return { ok: true };
 }
