@@ -18,13 +18,16 @@ rule (pure function) → persist in a Prisma transaction → revalidate the affe
 
 ## Layers
 
-| Layer   | Location                                | Depends on         | Tested with        |
-| ------- | --------------------------------------- | ------------------ | ------------------ |
-| UI      | `src/app/**`, `src/components`          | actions, policy    | Playwright         |
-| Actions | `src/app/**/actions.ts`                 | policy, domain, db | Vitest integration |
-| Policy  | `src/lib/auth/`                         | domain types only  | Vitest unit (TDD)  |
-| Domain  | `src/lib/referrals/`                    | nothing (pure)     | Vitest unit (TDD)  |
-| Data    | `prisma/schema.prisma`, `src/lib/db.ts` | Prisma Client      | Vitest integration |
+| Layer   | Location                                   | Depends on         | Tested with        |
+| ------- | ------------------------------------------ | ------------------ | ------------------ |
+| UI      | `src/app/**`, `src/components`             | actions, policy    | Playwright         |
+| Actions | `src/app/**/actions.ts`                    | policy, domain, db | Vitest integration |
+| Policy  | `src/lib/auth/`                            | domain (pure only) | Vitest unit (TDD)  |
+| Domain  | `src/lib/referrals/`, `src/lib/assistant/` | nothing (pure)     | Vitest unit (TDD)  |
+| Data    | `prisma/schema.prisma`, `src/lib/db.ts`    | Prisma Client      | Vitest integration |
+
+Policy functions reuse `partyOf` from `src/lib/referrals/parties.ts`, the same owner /
+assigned-referrer rule the status machine uses. Domain code never imports from `src/lib/auth/`.
 
 ## Domain model
 
