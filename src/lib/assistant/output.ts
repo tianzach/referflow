@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** The JSON analysis the AI referral assistant returns (PRD user story 3). */
 export const assistantOutputSchema = z.object({
-  matchScore: z.number(),
+  matchScore: z.int().min(0).max(100),
   strengths: z.array(z.string()),
   gaps: z.array(z.string()),
   blurb: z.string(),
