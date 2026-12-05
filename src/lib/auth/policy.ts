@@ -13,3 +13,8 @@ export function canViewRequest(user: SessionUser, request: RequestParties): Poli
   if (partyOf(request, user) === null) return { ok: false, error: "FORBIDDEN" };
   return { ok: true };
 }
+
+/** Interview feedback is candidate-visible: whoever may view the request may read it (AC3). */
+export function canReadFeedback(user: SessionUser, request: RequestParties): PolicyResult {
+  return canViewRequest(user, request);
+}
