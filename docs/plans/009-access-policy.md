@@ -121,3 +121,45 @@ AC1 and AC2 are one cycle because they test the same function and the same branc
 
 Wiring the policy into pages, Server Actions or route handlers; DB-backed integration tests; the
 `StatusChange`-history version of AC4 (ambiguity 1).
+
+## Outcome (after Implement)
+
+All six cycles landed in the planned order. Each red commit was run before committing (Node 24):
+
+| Commit    | Step  | Result (`policy.test.ts`)                                             |
+| --------- | ----- | --------------------------------------------------------------------- |
+| `d7ffcdb` | P     | no policy tests yet; full suite 121 passed                            |
+| `8daee8f` | C1 🔴 | suite fails: `Cannot find module './policy'`                          |
+| `d483c96` | C1 🟢 | 6 passed                                                              |
+| `6d7fdef` | C2 🔴 | 6 failed (`canReadFeedback is not a function`), 6 passed              |
+| `06b340b` | C2 🟢 | 12 passed                                                             |
+| `0dee315` | C3 🔴 | 35 failed (`canWriteFeedback is not a function`), 12 passed           |
+| `0a597dc` | C3 🟢 | 47 passed                                                             |
+| `bc8ebd7` | C4 🔴 | 16 failed (`canReadPrivateNote` / `canWritePrivateNote` …), 47 passed |
+| `8f186c2` | C4 🟢 | 63 passed                                                             |
+| `38b6e2a` | R1    | 63 passed                                                             |
+| `ed957ce` | C5 🔴 | 4 failed (`canEditReferrerProfile is not a function`), 63 passed      |
+| `5211cbc` | C5 🟢 | 67 passed                                                             |
+| `3336637` | R2    | 67 passed                                                             |
+| `0f7eb22` | C6 🔴 | 4 failed (`canSubmitRequest is not a function`), 67 passed            |
+| `12fcaf6` | C6 🟢 | 71 passed                                                             |
+| `f3e544c` | docs  | `docs/architecture.md` layer table updated (see below)                |
+
+What differed from the plan:
+
+- **Two refactors, at specific points.** The plan said "refactor after any green that leaves
+  duplication". R1 (`allowIf`, `isAssignedReferrer`) came after C4, which had left four
+  hand-written `FORBIDDEN` results and two `partyOf(…) === "assignedReferrer"` checks. R2
+  (`isReferrer`) came after C5, when the profile check repeated the note-author check's
+  "role REFERRER and id matches".
+- **`docs/architecture.md` changed.** Its layer table said the policy layer depends on "domain
+  types only". Sharing `partyOf` (a DoD requirement) makes it depend on a pure domain function, so
+  the table now says "domain (pure only)", and a note there names `parties.ts`.
+- **No `PolicyResult` constants.** I considered shared `ALLOWED` / `FORBIDDEN` objects for R1, but
+  callers could mutate a shared result object. `allowIf` builds a new object on every call.
+
+Final state: lint, typecheck and `format:check` are clean; 192/192 tests pass (71 in
+`policy.test.ts`); coverage is 100% statements, branches, functions and lines on all of
+`src/lib/**`, including `policy.ts` and `parties.ts`. Ambiguities 1 (feedback on a request
+`CLOSED` without being referred) and 5 (two `canSubmitRequest` exports) are still open for the
+reviewer.
