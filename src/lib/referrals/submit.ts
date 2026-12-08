@@ -50,9 +50,11 @@ export function planNewRequest(
   if (!allowed.ok) return allowed;
 
   const company = referrer.companies.find((name) => normalize(name) === normalize(input.company));
+  // Stryker disable all: unreachable. canSubmitRequest has already returned COMPANY_NOT_OFFERED, so this only guards a programmer error. The second lookup goes away with #18.
   if (company === undefined) {
     throw new Error("planNewRequest: canSubmitRequest accepted an unoffered company");
   }
+  // Stryker restore all
 
   return {
     ok: true,
