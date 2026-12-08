@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { Role } from "@/generated/prisma/enums";
+import { parseSignUp } from "./sign-up-input";
+
+const valid = {
+  name: "Ada Lovelace",
+  email: "ada@example.com",
+  password: "correct horse",
+  role: Role.CANDIDATE,
+};
+
+describe("AC1: validates sign-up input", () => {
+  it("accepts a valid candidate and a valid referrer", () => {
+    expect(parseSignUp(valid)).toEqual({ ok: true, value: valid });
+    expect(parseSignUp({ ...valid, role: Role.REFERRER })).toEqual({
+      ok: true,
+      value: { ...valid, role: Role.REFERRER },
+    });
+  });
+
+  it("trims and lowercases the email and trims the name", () => {
+    const result = parseSignUp({ ...valid, email: "  Ada@Example.COM ", name: "  Ada  " });
+    expect(result).toEqual({
+      ok: true,
+      value: { ...valid, email: "ada@example.com", name: "Ada" },
+    });
+  });
+
+  it("keeps the password exactly as typed, spaces included", () => {
+    const result = parseSignUp({ ...valid, password: "  spaced out  " });
+    expect(result.ok && result.value.password).toBe("  spaced out  ");
+  });
+
+  it.each(["not-an-email", "ada@", "@example.com", ""])("rejects the email %j", (email) => {
+    const result = parseSignUp({ ...valid, email });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.fieldErrors.email).toBeTruthy();
+  });
+
+  it("rejects a password shorter than 8 characters", () => {
+    const result = parseSignUp({ ...valid, password: "1234567" });
+    expect(!result.ok && result.error.fieldErrors.password).toMatch(/at least 8/);
+  });
+
+  it("accepts exactly 8 characters and exactly 72 bytes", () => {
+    expect(parseSignUp({ ...valid, password: "12345678" }).ok).toBe(true);
+    expect(parseSignUp({ ...valid, password: "a".repeat(72) }).ok).toBe(true);
+  });
+
+  it("rejects a password over 72 bytes, counting UTF-8 bytes, not characters", () => {
+    expect(parseSignUp({ ...valid, password: "a".repeat(73) }).ok).toBe(false);
+    // 37 × "é" is 37 characters but 74 bytes: bcrypt would silently ignore the tail.
+    const result = parseSignUp({ ...valid, password: "é".repeat(37) });
+    expect(!result.ok && result.error.fieldErrors.password).toMatch(/72/);
+  });
+
+  it("rejects an empty or blank name and a name over 80 characters", () => {
+    expect(parseSignUp({ ...valid, name: "   " }).ok).toBe(false);
+    expect(parseSignUp({ ...valid, name: "x".repeat(81) }).ok).toBe(false);
+    expect(parseSignUp({ ...valid, name: "x".repeat(80) }).ok).toBe(true);
+  });
+
+  it("accepts only the two Prisma roles", () => {
+    for (const role of ["ADMIN", "candidate", "", undefined]) {
+      const result = parseSignUp({ ...valid, role });
+      expect(!result.ok && result.error.fieldErrors.role).toBeTruthy();
+    }
+  });
+
+  it("reports every invalid field at once, one message per field", () => {
+    const result = parseSignUp({ name: "", email: "nope", password: "short", role: "ADMIN" });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(Object.keys(result.error.fieldErrors).sort()).toEqual([
+      "email",
+      "name",
+      "password",
+      "role",
+    ]);
+    for (const message of Object.values(result.error.fieldErrors)) {
+      expect(typeof message).toBe("string");
+    }
+  });
+
+  it("rejects input that is not an object", () => {
+    expect(parseSignUp(null).ok).toBe(false);
+    expect(parseSignUp("ada@example.com").ok).toBe(false);
+  });
+});
