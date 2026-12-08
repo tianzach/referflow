@@ -11,8 +11,9 @@ import {
   type NewReferralRequestInput,
 } from "@/lib/referrals/request-input";
 import { transition } from "@/lib/referrals/status-machine";
-import { planNewRequest, type PlanError } from "@/lib/referrals/submit";
+import type { PlanError } from "@/lib/referrals/submit";
 import { requireUser } from "@/server/session";
+import { submitRequest } from "@/server/submit-request";
 
 export type NewRequestField = keyof NewReferralRequestInput;
 export type NewRequestValues = Record<NewRequestField, string>;
@@ -68,7 +69,7 @@ function readValues(form: FormData): NewRequestValues {
 
 /**
  * Submit a referral request (AC1, AC2): authenticate → validate → authorize → domain plan →
- * persist the request and its first StatusChange in one transaction.
+ * persist (`submitRequest`: the request and its first StatusChange in one transaction).
  */
 export async function submitRequestAction(
   _previous: NewRequestState,
@@ -87,39 +88,8 @@ export async function submitRequestAction(
     }
     return { values, fieldErrors };
   }
-  const input = parsed.data;
 
-  // Two identical submissions racing each other must not both pass the duplicate check (A04).
-  // A transaction-scoped advisory lock on (candidate, referrer) makes the second one wait until
-  // the first commits; its check then sees the first request. Unlike SERIALIZABLE, this never
-  // makes unrelated candidates' submissions to the same referrer fail.
-  const outcome = await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${input.referrerId}))`;
-    const profile = await tx.referrerProfile.findFirst({
-      where: { userId: input.referrerId, user: { role: Role.REFERRER } },
-      select: { userId: true, companies: true, acceptingRequests: true },
-    });
-    const existing = profile
-      ? await tx.referralRequest.findMany({
-          where: { candidateId: user.id, referrerId: profile.userId },
-          select: {
-            candidateId: true,
-            referrerId: true,
-            company: true,
-            roleTitle: true,
-            status: true,
-          },
-        })
-      : [];
-    const plan = planNewRequest(user.id, input, profile, existing);
-    if (!plan.ok) return plan;
-    const created = await tx.referralRequest.create({
-      data: { ...plan.value.request, statusChanges: { create: plan.value.firstChange } },
-      select: { id: true },
-    });
-    return { ok: true as const, id: created.id };
-  });
-
+  const outcome = await submitRequest(user, parsed.data);
   if (!outcome.ok) {
     const { field, message } = PLAN_ERRORS[outcome.error];
     return field

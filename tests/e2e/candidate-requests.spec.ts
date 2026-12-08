@@ -138,7 +138,10 @@ test.describe("AC2: refused submissions", () => {
     ).toHaveCount(1);
   });
 
-  test("two identical submissions sent at the same moment create one request", async ({
+  // What each tab shows when both send the same request. The race itself (the advisory lock)
+  // is proven in tests/integration/submit-request.test.ts: two browser clicks never overlap
+  // closely enough, and this test still passed with the lock removed.
+  test("two tabs sending the same request: one lands on it, the other is told it's a duplicate", async ({
     page,
     context,
   }) => {
