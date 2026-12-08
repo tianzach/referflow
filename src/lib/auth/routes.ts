@@ -39,6 +39,15 @@ export function routeAccess(
   return user.role === area.role ? ALLOW : redirectTo(homeFor(user.role));
 }
 
+/**
+ * AC4, the server-side half: may a signed-in user see a page that needs `required`? requireUser()
+ * calls this on every page, because proxy.ts's redirect is only optimistic.
+ */
+export function roleGate(user: { role: Role }, required?: Role): RouteDecision {
+  if (!required || user.role === required) return ALLOW;
+  return redirectTo(homeFor(user.role));
+}
+
 const PROBE_ORIGIN = "http://referflow.invalid";
 
 /**
@@ -56,6 +65,9 @@ export function safeCallbackUrl(raw: string | null | undefined, fallback: string
   if (raw.startsWith("//") || decoded.startsWith("//") || decoded.includes("\\")) return fallback;
   const url = new URL(raw, PROBE_ORIGIN);
   if (url.origin !== PROBE_ORIGIN) return fallback;
+  // "/.//evil.example" stays on this origin but its path is "//evil.example", which a browser
+  // or router could later read as protocol-relative. Return the parsed path, never the raw text.
+  if (url.pathname.startsWith("//")) return fallback;
   if (AUTH_PAGES.some((page) => within(url.pathname, page))) return fallback;
-  return raw;
+  return url.pathname + url.search + url.hash;
 }
