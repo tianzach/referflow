@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
-import { homeFor, routeAccess, safeCallbackUrl } from "./routes";
+import { homeFor, roleGate, routeAccess, safeCallbackUrl } from "./routes";
 
 const candidate = { role: Role.CANDIDATE };
 const referrer = { role: Role.REFERRER };
@@ -59,6 +59,24 @@ describe("AC4: decides route access from the session role", () => {
     expect(routeAccess(path, "", candidate)).toEqual({ action: "redirect", to: "/candidate" });
     expect(routeAccess(path, "", referrer)).toEqual({ action: "redirect", to: "/referrer" });
   });
+
+  // The server-side half: requireUser() asks roleGate where a signed-in user may not go.
+  it("lets any signed-in user through when a page needs no particular role", () => {
+    expect(roleGate({ role: Role.CANDIDATE })).toEqual({ action: "allow" });
+    expect(roleGate({ role: Role.REFERRER })).toEqual({ action: "allow" });
+  });
+
+  it("lets the required role through and sends the other role home", () => {
+    expect(roleGate({ role: Role.REFERRER }, Role.REFERRER)).toEqual({ action: "allow" });
+    expect(roleGate({ role: Role.CANDIDATE }, Role.REFERRER)).toEqual({
+      action: "redirect",
+      to: "/candidate",
+    });
+    expect(roleGate({ role: Role.REFERRER }, Role.CANDIDATE)).toEqual({
+      action: "redirect",
+      to: "/referrer",
+    });
+  });
 });
 
 describe("AC4 (security): callbackUrl only accepts same-site paths", () => {
@@ -81,8 +99,19 @@ describe("AC4 (security): callbackUrl only accepts same-site paths", () => {
     "/sign-in?callbackUrl=%2Fcandidate",
     "/sign-up",
     "/%2F%2Fevil.example",
+    // The URL parser strips tabs and newlines, and "/./" collapses: each becomes "//evil.example".
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/.//evil.example",
+    "/candidate/..//evil.example",
   ])("falls back to home for %j", (raw) => {
     expect(safeCallbackUrl(raw, "/referrer")).toBe("/referrer");
+  });
+
+  it("returns the parsed path rather than the raw string", () => {
+    expect(safeCallbackUrl("/candidate/./requests/../requests?tab=all", "/x")).toBe(
+      "/candidate/requests?tab=all",
+    );
   });
 
   it("falls back to home when there is no callbackUrl", () => {
