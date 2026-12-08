@@ -170,4 +170,9 @@ describe("AC4: the candidate view of a request", () => {
     const otherCandidate = { id: "cand-2", role: Role.CANDIDATE };
     expect(toCandidateView(row(), otherCandidate).canWithdraw).toBe(false);
   });
+
+  it("doesn't call it withdrawing when the assigned referrer could close an approved request", () => {
+    const assignedReferrer = { id: "ref-1", role: Role.REFERRER };
+    expect(toCandidateView(row({ status: APPROVED }), assignedReferrer).canWithdraw).toBe(false);
+  });
 });
