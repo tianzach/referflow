@@ -29,6 +29,17 @@ describe("AC3: limits failed sign-ins per email in a sliding 15-minute window", 
     expect(result).toEqual({ ok: false, error: "RATE_LIMITED", retryAt: minutesAgo(10 - 15) });
   });
 
+  it("with more failures than the limit, retries once enough of them have expired", () => {
+    // 7 failures, limit 5: three must expire, the third-oldest (5 min ago) goes at +10 min.
+    const failures = [1, 2, 3, 4, 5, 6, 7].map(minutesAgo);
+    expect(checkSignInRate(failures, NOW)).toEqual({
+      ok: false,
+      error: "RATE_LIMITED",
+      retryAt: minutesAgo(5 - 15),
+    });
+    expect(checkSignInRate(failures, minutesAgo(-10)).ok).toBe(true);
+  });
+
   it("slides: failures older than 15 minutes no longer count", () => {
     const failures = [16, 20, 1, 2, 3, 4].map(minutesAgo);
     expect(checkSignInRate(failures, NOW)).toEqual({ ok: true });
