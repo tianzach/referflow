@@ -62,7 +62,7 @@ export function safeCallbackUrl(raw: string | null | undefined, fallback: string
   } catch {
     return fallback;
   }
-  if (raw.startsWith("//") || decoded.startsWith("//") || decoded.includes("\\")) return fallback;
+  if (decoded.startsWith("//") || decoded.includes("\\")) return fallback;
   const url = new URL(raw, PROBE_ORIGIN);
   if (url.origin !== PROBE_ORIGIN) return fallback;
   // "/.//evil.example" stays on this origin but its path is "//evil.example", which a browser
