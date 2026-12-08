@@ -140,7 +140,40 @@ describe("Security: secrets reach only the steps that use them", () => {
     expect(review).toContain("persist-credentials: false");
     expect(review).toMatch(/anthropics\/claude-code-action@[0-9a-f]{40} # v1/);
     const allowed = /--allowedTools "([^"]+)"/.exec(review)?.[1] ?? "";
-    expect(allowed).not.toMatch(/gh pr (comment|review)|inline_comment/);
-    expect(review).toContain('gh pr comment "$PR_NUMBER" --body-file ai-review.md');
+    expect(allowed).not.toMatch(/gh pr (comment|review)|gh api|inline_comment|Edit|MultiEdit/);
+  });
+
+  it("pins every action in every workflow to a full commit SHA, with its version as a comment", () => {
+    for (const file of ["ci.yml", "codeql.yml", "ai-review.yml"]) {
+      const text = readFileSync(path.join(ROOT, ".github/workflows", file), "utf8");
+      const uses = text.match(/^\s+(?:- )?uses: .+$/gm) ?? [];
+      expect(uses.length, file).toBeGreaterThan(0);
+      for (const line of uses) {
+        expect(line, `${file}: ${line.trim()}`).toMatch(/@[0-9a-f]{40} # v\d+(\.\d+)*$/);
+      }
+    }
+  });
+});
+
+describe("AC4: one AI review per PR", () => {
+  const review = jobs("ai-review.yml")["ai-review"];
+  const steps = review.split(/\n(?= {6}- )/);
+  const step = (name: string) => steps.find((s) => s.includes(`name: ${name}`)) ?? "";
+
+  it("runs with either a Claude subscription token or an API key", () => {
+    const gate = step("Check for a Claude credential");
+    expect(gate).toContain("CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}");
+    expect(gate).toContain("ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}");
+    expect(gate).toContain('[ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || [ -n "$ANTHROPIC_API_KEY" ]');
+    expect(review).toContain("claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}");
+    expect(review).toContain("anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}");
+  });
+
+  it("updates its own marked comment on a rerun instead of adding another", () => {
+    const post = step("Post the review");
+    expect(post).toContain("<!-- referflow-ai-review -->");
+    expect(post).toContain('select(.user.login == "github-actions[bot]"');
+    expect(post).toMatch(/gh api -X PATCH "repos\/\$REPO\/issues\/comments\/\$id"/);
+    expect(post).toContain('gh pr comment "$PR_NUMBER" --body-file');
   });
 });
