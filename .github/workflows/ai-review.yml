@@ -34,7 +34,7 @@ jobs:
           else
             echo "::warning title=AI review skipped::Add the CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY repository secret (README → CI/CD pipeline)."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.gate.outputs.ready == 'true'
         with:
           fetch-depth: 0
@@ -70,9 +70,22 @@ jobs:
             Cite file:line for every finding and only report what you can point to in the diff.
           claude_args: |
             --allowedTools "Read,Grep,Glob,Write,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*)"
+      # One AI review per PR: a rerun (reopened, or draft → ready again) replaces the bot's earlier
+      # comment, found by its marker, instead of adding another.
       - name: Post the review
         if: steps.gate.outputs.ready == 'true' && hashFiles('ai-review.md') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR_NUMBER" --body-file ai-review.md
+          REPO: ${{ github.repository }}
+        run: |
+          marker='<!-- referflow-ai-review -->'
+          { printf '%s\n\n' "$marker"; cat ai-review.md; } > ai-review-body.md
+          id="$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- referflow-ai-review -->"))) | .id' \
+            | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@ai-review-body.md > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file ai-review-body.md
+          fi

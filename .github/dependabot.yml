@@ -1,4 +1,4 @@
-# Keeps the SHA-pinned third-party actions (claude-code-action, CodeQL, checkout) current.
+# Keeps the SHA-pinned actions in .github/workflows current (a test requires every `uses:` to be pinned).
 version: 2
 updates:
   - package-ecosystem: github-actions

@@ -86,8 +86,8 @@ summary before trusting a green tick.
    (8.19+) on staged changes. `npm install` enables it (`core.hooksPath`), and a missing
    `gitleaks` blocks the commit (`brew install gitleaks`).
 2. **Secrets in CI:** a pinned, checksum-verified Gitleaks scans the full history on every run.
-3. **Dependency scanning:** `npm audit --audit-level=high --omit=dev`. Dependabot keeps the
-   SHA-pinned actions current.
+3. **Dependency scanning:** `npm audit --audit-level=high --omit=dev`. Every action is pinned
+   to a commit SHA (a test enforces it), and Dependabot keeps the pins current.
 4. **SAST:** CodeQL `security-extended`, plus the read-only `security-reviewer` sub-agent that
    `/review-pr` runs (from #19).
 5. **Definition of Done:** security acceptance criteria in
@@ -96,7 +96,9 @@ summary before trusting a green tick.
 6. **OWASP Top 10:** mapped to project rules in [`CLAUDE.md`](CLAUDE.md#security-owasp-top-10-awareness).
 
 Secrets are only passed to the steps that use them, never to `npm ci`, and the AI-review model
-holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts it.
+holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts it (one comment
+per PR, updated on a rerun). That comment is model output posted as-is, so a prompt injection
+in a diff could at worst make it say something misleading. It can't approve, merge or push.
 
 ### One-time deploy setup
 
@@ -109,10 +111,11 @@ holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts 
    root. This writes `.vercel/project.json` (git-ignored) with `orgId` and `projectId`. Set the
    project's framework to Next.js and its Node.js version to 24.x (a project created before its
    first link starts as "Other"). In its Environment Variables, set `DATABASE_URL` (the pooled
-   URL, per environment) as a **non-sensitive** variable: `vercel pull` writes sensitive values
-   as placeholders, and the CI build needs the real URL. `AUTH_SECRET` (`npx auth secret`) can
-   be sensitive, since only the running app reads it. Don't run `vercel deploy` by hand first: a
-   project's first deployment always becomes its production deployment.
+   URL, per environment) and `AUTH_SECRET` (`npx auth secret`), both as **sensitive**.
+   `vercel pull` then writes placeholders instead of the values, which is enough for the CI
+   build: it only checks that the variables are set, and the running app gets the real values.
+   Don't run `vercel deploy` by hand first: a project's first deployment always becomes its
+   production deployment.
 3. **GitHub environments.** `production` accepts deployments from `main` only (Settings →
    Environments). Then set the four deploy secrets in each environment. For `DATABASE_URL`, use
    the direct (non-pooled) URL, which migrations need:
@@ -130,9 +133,16 @@ holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts 
    The AI review accepts a Claude subscription token (from `claude setup-token`, billed to the
    subscription) or, instead, an `ANTHROPIC_API_KEY` repository secret (billed per token).
 
-   A Vercel token covers its whole scope (a team or the full account), so the preview job's
-   token could also deploy to production.
-   Scoping the database URLs per environment is what keeps production data out of PR runs.
+   **Accepted risk: one Vercel token for both jobs.** A token covers its whole scope (a team or
+   the full account), so PR code that runs in the preview job could use it to deploy to
+   production. What limits this:
+   - only collaborators' same-repo PRs get the preview secrets (a fork's PR gets none);
+   - the production database URL is only in the `production` environment, which runs from
+     `main`;
+   - every Vercel variable is sensitive, so the token can't read production values back.
+
+   Separate tokens would need a second Vercel team, which a two-person course project doesn't
+   justify.
 
 4. **Branch protection.** Protect `main` and require every check above by its job name.
 
