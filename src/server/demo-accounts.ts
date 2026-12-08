@@ -10,6 +10,15 @@ export const DEMO_ACCOUNTS = {
   [Role.REFERRER]: { email: "referrer.demo@example.com", name: "Riley Referrer" },
 } as const;
 
+/**
+ * The sign-in rate limit (AC3) skips the demo accounts. Anyone can already sign in as them with
+ * the demo buttons, so a password guess wins nothing, while counting failures would let anyone
+ * lock graders out with five wrong passwords.
+ */
+export function isDemoEmail(email: string): boolean {
+  return Object.values(DEMO_ACCOUNTS).some((account) => account.email === email);
+}
+
 export const DEMO_REFERRER_PROFILE = {
   headline: "Senior software engineer, happy to refer new grads",
   companies: ["Datadog", "Shopify", "Stripe"],

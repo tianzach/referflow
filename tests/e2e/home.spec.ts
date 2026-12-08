@@ -124,13 +124,23 @@ test.describe("AC5: no console errors or warnings on load", () => {
 });
 
 test.describe("AC6: no dead links; calls to action point to in-page sections", () => {
-  test("every link targets an in-page section that exists", async ({ page }) => {
+  // Issue #26 added links to the sign-in and sign-up pages, so a link is either an in-page anchor
+  // whose target exists or a same-site page that loads. Off-site links are still not allowed.
+  test("every link targets an in-page section that exists or a page that loads", async ({
+    page,
+  }) => {
     await page.goto("/");
     const hrefs = await linkHrefs(page);
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
-      expect(href, `link "${href}" should be an in-page anchor`).toMatch(/^#[\w-]+$/);
-      await expect(page.locator(href), `target of "${href}"`).toHaveCount(1);
+      if (href.startsWith("#")) {
+        expect(href, `link "${href}" should be an in-page anchor`).toMatch(/^#[\w-]+$/);
+        await expect(page.locator(href), `target of "${href}"`).toHaveCount(1);
+      } else {
+        expect(href, `link "${href}" should be a same-site path`).toMatch(/^\/[\w/-]*$/);
+        const response = await page.request.get(href);
+        expect(response.status(), `GET ${href}`).toBe(200);
+      }
     }
   });
 

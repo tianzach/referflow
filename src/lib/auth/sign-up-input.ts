@@ -4,6 +4,8 @@ import { Role } from "@/generated/prisma/enums";
 /** bcrypt only reads the first 72 bytes of a password, so anything longer is rejected. */
 export const MAX_PASSWORD_BYTES = 72;
 export const MIN_PASSWORD_LENGTH = 8;
+/** bcrypt work factor for every stored password (sign-up and the demo seed). */
+export const BCRYPT_COST = 12;
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email."));
 

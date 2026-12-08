@@ -7,11 +7,14 @@ import { signIn, signOut } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
 import { Role } from "@/generated/prisma/enums";
 import { homeFor, safeCallbackUrl } from "@/lib/auth/routes";
-import { emailSchema, parseSignUp, type SignUpFieldErrors } from "@/lib/auth/sign-up-input";
+import {
+  BCRYPT_COST,
+  emailSchema,
+  parseSignUp,
+  type SignUpFieldErrors,
+} from "@/lib/auth/sign-up-input";
 import { db } from "@/lib/db";
 import { DEMO_ACCOUNTS } from "@/server/demo-accounts";
-
-const BCRYPT_COST = 12;
 
 export type SignUpState =
   | { fieldErrors: SignUpFieldErrors; values: { name: string; email: string; role: string } }

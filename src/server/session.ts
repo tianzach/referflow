@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { auth } from "@/auth";
 import type { Role } from "@/generated/prisma/enums";
 import { homeFor } from "@/lib/auth/routes";
@@ -8,6 +9,10 @@ export type CurrentUser = SessionUser & { name: string | null };
 
 /** The signed-in user from the Auth.js session, or null. Call it inside a <Suspense> boundary. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
+  // Auth.js mints a CSRF token with crypto.getRandomValues() when the visitor has none. Under
+  // Cache Components that counts as a prerender-time random value unless the render is already
+  // marked request-time, so mark it first.
+  await connection();
   const user = (await auth())?.user;
   if (!user?.id || !user.role) return null;
   return { id: user.id, role: user.role, name: user.name ?? null };
