@@ -2,9 +2,10 @@
 # Pre-commit secrets gate (issue #20). Installed by `npm install` (package.json "prepare" sets
 # core.hooksPath to .githooks). Scans only the staged changes, so it takes well under a second.
 if ! command -v gitleaks >/dev/null 2>&1; then
-  echo "pre-commit: gitleaks is not installed, so the secrets scan cannot run." >&2
+  echo "pre-commit: gitleaks (8.19 or later) is not installed, so the secrets scan cannot run." >&2
   echo "  macOS: brew install gitleaks    other: https://github.com/gitleaks/gitleaks#installing" >&2
   echo "Commit blocked. Install it and commit again." >&2
   exit 1
 fi
+# `gitleaks git` needs gitleaks 8.19+; older versions fail with "unknown command".
 exec gitleaks git --pre-commit --staged --redact --no-banner --verbose
