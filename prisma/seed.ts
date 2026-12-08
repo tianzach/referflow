@@ -5,6 +5,7 @@
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
+import { Prisma } from "@/generated/prisma/client";
 import { Role } from "@/generated/prisma/enums";
 import { BCRYPT_COST, parseSignUp } from "@/lib/auth/sign-up-input";
 import { db } from "@/lib/db";
@@ -46,7 +47,12 @@ async function main(): Promise<void> {
 
 main()
   .catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    // A validation error quotes the call's arguments, password hash included: name it only.
+    if (error instanceof Prisma.PrismaClientValidationError) {
+      console.error("Prisma rejected the seed data (PrismaClientValidationError).");
+    } else {
+      console.error(error instanceof Error ? error.message : "Seeding failed.");
+    }
     process.exitCode = 1;
   })
   .finally(() => db.$disconnect());

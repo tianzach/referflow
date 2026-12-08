@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
-import { parseSignUp } from "./sign-up-input";
+import { BCRYPT_COST, parseSignUp } from "./sign-up-input";
 
 const valid = {
   name: "Ada Lovelace",
@@ -85,5 +85,11 @@ describe("AC1: validates sign-up input", () => {
   it("rejects input that is not an object", () => {
     expect(parseSignUp(null).ok).toBe(false);
     expect(parseSignUp("ada@example.com").ok).toBe(false);
+  });
+});
+
+describe("Security: passwords are stored as bcrypt hashes", () => {
+  it("uses work factor 12 for sign-up and the demo seed", () => {
+    expect(BCRYPT_COST).toBe(12);
   });
 });

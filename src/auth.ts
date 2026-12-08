@@ -1,11 +1,8 @@
-import bcrypt from "bcryptjs";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { verifyCredentials } from "@/lib/auth/credentials";
-import { SIGN_IN_LIMIT, checkSignInRate } from "@/lib/auth/rate-limit";
-import { emailSchema } from "@/lib/auth/sign-up-input";
-import { db } from "@/lib/db";
+import { attemptSignIn } from "@/lib/auth/sign-in";
 import { isDemoEmail } from "@/server/demo-accounts";
+import { signInStore } from "@/server/sign-in-store";
 
 /** Thrown when AC3's limit is hit; `code` reaches the sign-in action, nothing else does. */
 class RateLimited extends CredentialsSignin {
@@ -14,7 +11,8 @@ class RateLimited extends CredentialsSignin {
 
 /**
  * Sessions are JWTs: Auth.js runs the Credentials provider only with JWT sessions. They last
- * 7 days from sign-in; src/proxy.ts only reads the cookie, so requests don't extend them.
+ * 7 days from sign-in. Page requests don't extend them, because src/proxy.ts only reads the
+ * cookie; Auth.js's own GET /api/auth/session would, but nothing in the app calls it.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/sign-in" },
@@ -37,36 +35,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       credentials: { email: { type: "email" }, password: { type: "password" } },
       async authorize(raw) {
-        const email = emailSchema.safeParse(raw?.email);
-        if (!email.success) return null;
-
-        // AC3: count recent failures for this email before checking the password.
-        const limited = !isDemoEmail(email.data);
-        if (limited) {
-          const since = new Date(Date.now() - SIGN_IN_LIMIT.windowMs);
-          const failures = await db.signInAttempt.findMany({
-            where: { email: email.data, createdAt: { gte: since } },
-            select: { createdAt: true },
-          });
-          const failedAt = failures.map((failure) => failure.createdAt);
-          if (!checkSignInRate(failedAt, new Date()).ok) throw new RateLimited();
-        }
-
-        // AC2: one answer for unknown email, wrong password and password-less accounts.
-        const result = await verifyCredentials(raw, {
-          findUserByEmail: (address) =>
-            db.user.findUnique({
-              where: { email: address },
-              select: { id: true, name: true, role: true, passwordHash: true },
-            }),
-          comparePassword: (password, hash) => bcrypt.compare(password, hash),
+        // AC2 + AC3: the rules live in attemptSignIn; this only maps its answer for Auth.js.
+        const result = await attemptSignIn(raw, signInStore, {
+          now: new Date(),
+          isExempt: isDemoEmail,
         });
-        if (!result.ok) {
-          if (limited) await db.signInAttempt.create({ data: { email: email.data } });
-          return null;
-        }
-        if (limited) await db.signInAttempt.deleteMany({ where: { email: email.data } });
-        return { ...result.value, email: email.data };
+        if (result.ok) return result.value;
+        if (result.error === "RATE_LIMITED") throw new RateLimited();
+        return null;
       },
     }),
   ],

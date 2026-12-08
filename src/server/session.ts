@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/auth";
 import type { Role } from "@/generated/prisma/enums";
-import { homeFor } from "@/lib/auth/routes";
+import { roleGate } from "@/lib/auth/routes";
 import type { SessionUser } from "@/lib/auth/policy";
 
 export type CurrentUser = SessionUser & { name: string | null };
@@ -25,6 +25,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 export async function requireUser(role?: Role): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (role && user.role !== role) redirect(homeFor(user.role));
+  const decision = roleGate(user, role);
+  if (decision.action === "redirect") redirect(decision.to);
   return user;
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { AuthError, CredentialsSignin } from "next-auth";
+import { CredentialsSignin } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
 import { Prisma } from "@/generated/prisma/client";
@@ -14,7 +14,7 @@ import {
   type SignUpFieldErrors,
 } from "@/lib/auth/sign-up-input";
 import { db } from "@/lib/db";
-import { DEMO_ACCOUNTS } from "@/server/demo-accounts";
+import { DEMO_ACCOUNTS, isDemoEmail } from "@/server/demo-accounts";
 
 export type SignUpState =
   | { fieldErrors: SignUpFieldErrors; values: { name: string; email: string; role: string } }
@@ -37,17 +37,29 @@ export async function signUpAction(_previous: SignUpState, form: FormData): Prom
   if (!parsed.ok) return { fieldErrors: parsed.error.fieldErrors, values };
 
   const { name, email, password, role } = parsed.value;
+  if (isDemoEmail(email)) {
+    return {
+      fieldErrors: { email: "That address belongs to a demo account. Use your own." },
+      values,
+    };
+  }
   try {
-    await db.user.create({
-      data: {
-        name,
-        email,
-        role,
-        passwordHash: await bcrypt.hash(password, BCRYPT_COST),
-        // A referrer starts with an empty profile; companies and quota are set on /referrer.
-        ...(role === Role.REFERRER ? { referrerProfile: { create: {} } } : {}),
-      },
-    });
+    // Failed sign-ins are logged for emails without an account too (AC3). Drop them in the same
+    // transaction, so a new account isn't born rate-limited. If the email is taken, the unique
+    // constraint rolls this back and that account's log is untouched.
+    await db.$transaction([
+      db.signInAttempt.deleteMany({ where: { email } }),
+      db.user.create({
+        data: {
+          name,
+          email,
+          role,
+          passwordHash: await bcrypt.hash(password, BCRYPT_COST),
+          // A referrer starts with an empty profile; companies and quota are set on /referrer.
+          ...(role === Role.REFERRER ? { referrerProfile: { create: { companies: [] } } } : {}),
+        },
+      }),
+    ]);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return {
@@ -58,7 +70,8 @@ export async function signUpAction(_previous: SignUpState, form: FormData): Prom
     throw error;
   }
 
-  await signIn("credentials", { email, password, redirect: false });
+  // The account exists now; if signing in still fails, send the user to sign in by hand.
+  if (await credentialsSignIn(email, password)) redirect("/sign-in");
   redirect(homeFor(role));
 }
 
@@ -98,10 +111,13 @@ async function credentialsSignIn(email: string, password: string): Promise<strin
     await signIn("credentials", { email, password, redirect: false });
     return null;
   } catch (error) {
-    if (error instanceof CredentialsSignin && error.code === "rate_limited") {
-      return "Too many failed attempts for this email. Try again in 15 minutes.";
+    // Only a refused sign-in gets a form message. Anything else (the database being down, say)
+    // is rethrown, so an outage doesn't read as a wrong password.
+    if (error instanceof CredentialsSignin) {
+      return error.code === "rate_limited"
+        ? "Too many failed attempts for this email. Wait up to 15 minutes, then try again."
+        : "Email or password is incorrect.";
     }
-    if (error instanceof AuthError) return "Email or password is incorrect.";
     throw error;
   }
 }

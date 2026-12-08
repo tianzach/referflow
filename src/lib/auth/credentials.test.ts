@@ -94,6 +94,18 @@ describe("AC2: checks credentials without revealing which accounts exist", () =>
     expect(deps.findUserByEmail).not.toHaveBeenCalled();
   });
 
+  it("rejects an account without a password even if the comparison matches", async () => {
+    const deps = {
+      ...store({ ...ada, passwordHash: null }),
+      comparePassword: vi.fn(async () => true),
+    };
+    const result = await verifyCredentials(
+      { email: "ada@example.com", password: "correct horse" },
+      deps,
+    );
+    expect(result).toEqual({ ok: false, error: "INVALID_CREDENTIALS" });
+  });
+
   it("uses a dummy hash that is a real bcrypt hash, so the comparison costs the same", () => {
     expect(DUMMY_PASSWORD_HASH).toMatch(/^\$2[aby]\$12\$[./A-Za-z0-9]{53}$/);
   });
