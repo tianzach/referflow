@@ -87,7 +87,10 @@ describe("AC2/AC6: pipeline gates", () => {
       "if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
     );
     expect(needs(ci.production).sort()).toEqual(["audit", "e2e", "quality", "secrets", "test"]);
-    expect(ci.production).toContain("name: production");
+    // The `environment:` key itself must name production (its secrets are main-only), not just
+    // any `name: production` line in the job.
+    expect(ci.production).toMatch(/^ {4}environment:\n {6}name: production$/m);
+    expect(ci.preview).toMatch(/^ {4}environment:\n {6}name: preview$/m);
   });
 
   it("deploys previews only for PRs, after quality, unit and E2E", () => {
