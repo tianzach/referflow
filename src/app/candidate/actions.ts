@@ -15,10 +15,9 @@ import { submitRequest } from "@/server/submit-request";
 import { withdrawRequest } from "@/server/withdraw-request";
 
 export type NewRequestField = keyof NewReferralRequestInput;
-export type NewRequestValues = Record<NewRequestField, string>;
+type NewRequestValues = Record<NewRequestField, string>;
 export type NewRequestState =
   | {
-      values: NewRequestValues;
       fieldErrors: Partial<Record<NewRequestField, string>>;
       formError?: string;
     }
@@ -85,15 +84,13 @@ export async function submitRequestAction(
       const field = issue.path[0] as NewRequestField;
       fieldErrors[field] = FIELD_MESSAGES[field];
     }
-    return { values, fieldErrors };
+    return { fieldErrors };
   }
 
   const outcome = await submitRequest(user, parsed.data);
   if (!outcome.ok) {
     const { field, message } = PLAN_ERRORS[outcome.error];
-    return field
-      ? { values, fieldErrors: { [field]: message } }
-      : { values, fieldErrors: {}, formError: message };
+    return field ? { fieldErrors: { [field]: message } } : { fieldErrors: {}, formError: message };
   }
   redirect(`/candidate/requests/${outcome.id}`);
 }

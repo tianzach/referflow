@@ -33,10 +33,11 @@ export default function RequestPage({ params }: PageProps<"/candidate/requests/[
   );
 }
 
-function describe(entry: TimelineEntry): string {
+function timelineLabel(entry: TimelineEntry): string {
   if (entry.from === null) return entry.byYou ? "You submitted the request" : "Submitted";
-  if (entry.to === RequestStatus.CLOSED && entry.byYou) return "You withdrew the request";
-  return `${STATUS_LABELS[entry.from]} → ${STATUS_LABELS[entry.to]}`;
+  const step = `${STATUS_LABELS[entry.from]} → ${STATUS_LABELS[entry.to]}`;
+  if (entry.to === RequestStatus.CLOSED && entry.byYou) return `You withdrew the request (${step})`;
+  return step;
 }
 
 async function RequestDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -73,7 +74,7 @@ async function RequestDetail({ params }: { params: Promise<{ id: string }> }) {
         <ol className="mt-3 space-y-3 border-l border-zinc-200 pl-4 dark:border-zinc-800">
           {view.timeline.map((entry) => (
             <li key={entry.id}>
-              <p className="font-medium">{describe(entry)}</p>
+              <p className="font-medium">{timelineLabel(entry)}</p>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 <DateText date={entry.at} withTime />
               </p>

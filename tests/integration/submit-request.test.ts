@@ -74,6 +74,21 @@ describe("AC1: a submission writes the request and its first status change toget
   });
 });
 
+describe("AC2: only a referrer's profile can receive requests", () => {
+  it("refuses a user who isn't a referrer, even if a stray profile row exists for them", async () => {
+    const notAReferrer = await createUser("cand-with-profile", Role.CANDIDATE, ["Stripe"]);
+    const candidate = await createUser("cand-ac2", Role.CANDIDATE);
+
+    const result = await submitRequest(candidate, {
+      ...inputFor("Analyst"),
+      referrerId: notAReferrer.id,
+    });
+
+    expect(result).toEqual({ ok: false, error: "REFERRER_NOT_FOUND" });
+    expect(await db.referralRequest.count({ where: { candidateId: candidate.id } })).toBe(0);
+  });
+});
+
 describe("AC2: identical submissions racing each other create one request", () => {
   it("lets exactly one of 10 parallel identical submissions through", async () => {
     const candidate = await createUser("cand-race", Role.CANDIDATE);

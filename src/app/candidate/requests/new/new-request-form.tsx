@@ -12,7 +12,7 @@ export function NewRequestForm({ referrers }: { referrers: OpenReferrer[] }) {
   // The company list depends on the chosen referrer, so both selects are controlled.
   const [referrerId, setReferrerId] = useState("");
   const [company, setCompany] = useState("");
-  const referrer = referrers.find((candidate) => candidate.id === referrerId);
+  const referrer = referrers.find((option) => option.id === referrerId);
 
   // `<form action>` resets the form after every action, and React doesn't restore a controlled
   // select after that reset. Dispatching from onSubmit keeps what the candidate typed, so a
@@ -24,7 +24,8 @@ export function NewRequestForm({ referrers }: { referrers: OpenReferrer[] }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
+    // method="post": a submit before hydration must not put the resume link and note in a URL.
+    <form method="post" onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
       {state?.formError && (
         <p
           role="alert"

@@ -132,6 +132,7 @@ test.describe("AC2: refused submissions", () => {
     await page.getByRole("button", { name: "Send request" }).click();
 
     await expect(formAlert(page)).toContainText("already have an open request");
+    await expect(page.getByLabel("Role title")).toHaveValue(`  ${roleTitle.toUpperCase()} `);
     await page.goto("/candidate");
     await expect(
       page.getByRole("list", { name: "Your requests" }).getByRole("listitem"),
@@ -186,7 +187,28 @@ test.describe("AC2: refused submissions", () => {
   });
 });
 
-test.describe("AC3/AC4: a candidate sees only their own requests", () => {
+test.describe("AC3: my requests", () => {
+  test("lists the candidate's requests newest first, with referrer and last update", async ({
+    page,
+  }) => {
+    await signUpCandidate(page, "Nell Newest");
+    const older = unique("Older Role");
+    const newer = unique("Newer Role");
+    await createRequest(page, older);
+    await createRequest(page, newer);
+
+    await page.goto("/candidate");
+    const rows = page.getByRole("list", { name: "Your requests" }).getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText(`${newer} · Stripe`);
+    await expect(rows.nth(1)).toContainText(`${older} · Stripe`);
+    await expect(rows.nth(0)).toContainText(
+      /Referrer: Riley Referrer · Updated \w{3} \d{1,2}, \d{4}/,
+    );
+  });
+});
+
+test.describe("AC4: other candidates' requests are not found", () => {
   test("another candidate sees neither the request in their list nor its page", async ({
     page,
   }) => {
@@ -223,7 +245,9 @@ test.describe("AC5: withdraw", () => {
     await page.getByRole("button", { name: "Yes, withdraw" }).click();
 
     await expect(statusBadge(page, "Closed")).toBeVisible();
-    await expect(page.getByRole("article")).toContainText("You withdrew the request");
+    await expect(page.getByRole("article")).toContainText(
+      "You withdrew the request (Pending → Closed)",
+    );
     await expect(page.getByRole("article")).toContainText("Withdrawn by the candidate");
     await expect(page.getByRole("button", { name: "Withdraw this request" })).toHaveCount(0);
 

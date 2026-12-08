@@ -155,7 +155,9 @@ describe("AC4: the candidate view of a request", () => {
       toCandidateView(row({ status: PENDING, declineReason: "stale" }), owner).declineReason,
     ).toBeNull();
   });
+});
 
+describe("AC5: withdrawal is offered to the owner while the status machine allows it", () => {
   it.each([
     [PENDING, true],
     [APPROVED, true],
