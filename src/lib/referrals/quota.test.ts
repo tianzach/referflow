@@ -209,6 +209,11 @@ describe("AC5: rejects companies the referrer doesn't offer, and referrers who a
     ["different case", "stripe", ["Stripe"]],
     ["surrounding spaces", "  STRIPE ", ["Stripe"]],
     ["different inner spacing", "Jane  Street", ["jane street"]],
+    // Letters whose capital and small forms don't map one to one. Lowercasing alone misses the
+    // first two; uppercasing alone misses the Kelvin sign, a look-alike capital K.
+    ["ß written as SS in capitals", "STRASSE LABS", ["Straße Labs"]],
+    ["a dotless ı written in capitals", "IŞIK YAZILIM", ["Işık Yazılım"]],
+    ["a Kelvin sign for the K", "\u212Aayak", ["Kayak"]],
   ])("matches the company despite %s", (_label, company, companies) => {
     const result = canSubmitRequest(
       CANDIDATE,
