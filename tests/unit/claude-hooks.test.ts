@@ -14,12 +14,12 @@ const HOOKS = path.resolve(__dirname, "../../.claude/hooks");
 
 function runHook(
   script: string,
-  input: object,
+  input: object | string,
   projectDir: string,
   env: Record<string, string> = {},
 ) {
   const result = spawnSync("node", [path.join(HOOKS, script)], {
-    input: JSON.stringify(input),
+    input: typeof input === "string" ? input : JSON.stringify(input),
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir, REFERFLOW_SKIP_STOP_CHECKS: "", ...env },
   });
@@ -45,18 +45,26 @@ describe("AC1: protected files", () => {
   });
 
   it.each([
-    "src/generated/prisma/client.ts",
-    "prisma/migrations/20261123060058_init/migration.sql",
-    "package-lock.json",
-    ".git/config",
-    ".env",
-    ".env.local",
-    "nested/.env.production",
-  ])("blocks a write to %s with the reason from CLAUDE.md", (file) => {
+    ["src/generated/prisma/client.ts", "npm run db:generate"],
+    ["prisma/migrations/20261123060058_init/migration.sql", "npm run db:migrate"],
+    ["package-lock.json", "let npm rewrite the lockfile"],
+    [".git/config", "Use git commands"],
+    [".env", "hold secrets"],
+    [".env.local", "hold secrets"],
+    ["nested/.env.production", "hold secrets"],
+  ])("blocks a write to %s and says what to do instead", (file, advice) => {
     const { status, stderr } = runHook("protect-files.mjs", edit(`${root}/${file}`), root);
     expect(status).toBe(2);
     expect(stderr).toContain(file);
+    expect(stderr).toContain(advice);
   });
+
+  it.each([".ENV", "Package-Lock.json", "SRC/Generated/prisma/client.ts"])(
+    "blocks %s too, because macOS paths are case-insensitive",
+    (file) => {
+      expect(runHook("protect-files.mjs", edit(`${root}/${file}`), root).status).toBe(2);
+    },
+  );
 
   it("blocks Write and NotebookEdit too, using their own path fields", () => {
     expect(runHook("protect-files.mjs", edit(`${root}/.env`, "Write"), root).status).toBe(2);
@@ -72,6 +80,8 @@ describe("AC1: protected files", () => {
     ".env.example",
     "prisma/schema.prisma",
     "docs/generated-notes.md",
+    ".github/workflows/ci.yml",
+    ".gitignore",
   ])("allows a write to %s", (file) => {
     expect(runHook("protect-files.mjs", edit(`${root}/${file}`), root).status).toBe(0);
   });
@@ -82,18 +92,26 @@ describe("AC1: protected files", () => {
   });
 
   it("allows the call when the input carries no path", () => {
-    expect(runHook("protect-files.mjs", { tool_name: "Edit", tool_input: {} }, root).status).toBe(
-      0,
-    );
+    const noPath = { tool_name: "Edit", tool_input: {} };
+    expect(runHook("protect-files.mjs", noPath, root).status).toBe(0);
+  });
+
+  it("fails closed when its input is not JSON", () => {
+    const { status, stderr } = runHook("protect-files.mjs", "not json", root);
+    expect(status).toBe(2);
+    expect(stderr).toContain("could not read its input");
   });
 });
 
 describe("AC2: format and lint on edit", () => {
-  // Runs the real Prettier + ESLint config, so the fixture lives inside the project.
+  // Runs the real Prettier + ESLint config, so the fixture lives inside the project. Its own
+  // `.gitignore` (`*`) keeps a run killed before cleanup out of commits; a root .gitignore entry
+  // would not do, because Prettier 3 also skips files the root .gitignore lists.
   const root = path.resolve(__dirname, "../..");
   const fixture = (name: string, body: string) => {
     const dir = mkdtempSync(path.join(root, "tests/unit/.hook-fixture-"));
     tempDirs.push(dir);
+    writeFileSync(path.join(dir, ".gitignore"), "*\n");
     const file = path.join(dir, name);
     writeFileSync(file, body);
     return file;
@@ -105,6 +123,12 @@ describe("AC2: format and lint on edit", () => {
     const file = fixture("ugly.ts", "export const answer   =   {a:1,b:'two'}\n");
     expect(edited(file).status).toBe(0);
     expect(readFileSync(file, "utf8")).toBe('export const answer = { a: 1, b: "two" };\n');
+  });
+
+  it("applies eslint --fix to problems ESLint can repair", { timeout: 30_000 }, () => {
+    const file = fixture("fixable.ts", "let a = 1;\nexport { a };\n");
+    expect(edited(file).status).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe("const a = 1;\nexport { a };\n");
   });
 
   it("reports ESLint errors that --fix cannot repair back to Claude", { timeout: 30_000 }, () => {
@@ -121,10 +145,17 @@ describe("AC2: format and lint on edit", () => {
 });
 
 describe("AC3: quality gate on stop", () => {
+  const AUTHOR = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
   const sh = (cwd: string, ...args: string[]) => {
     const r = spawnSync("git", args, { cwd, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
   };
+  const commit = (dir: string, message: string) => {
+    sh(dir, "add", "-A");
+    sh(dir, ...AUTHOR, "commit", "-qm", message);
+  };
+  /** Pretend everything committed so far is already on origin/main. */
+  const publish = (dir: string) => sh(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
 
   /** A git repo whose `typecheck` / `test` scripts exit with the given codes. */
   function repo({ typecheck = 0, test = 0 } = {}): string {
@@ -139,25 +170,20 @@ describe("AC3: quality gate on stop", () => {
       }),
     );
     sh(dir, "init", "-q", "-b", "main");
-    sh(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "add", ".");
-    sh(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "chore: init");
-    sh(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    commit(dir, "chore: init");
+    publish(dir);
     return dir;
   }
-  const writeSrc = (dir: string) => {
-    mkdirSync(path.join(dir, "src"), { recursive: true });
-    writeFileSync(path.join(dir, "src", "feature.ts"), "export const x = 1;\n");
-  };
-  const commit = (dir: string, message: string) => {
-    sh(dir, "add", ".");
-    sh(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", message);
+  const write = (dir: string, file: string, body = "export const x = 1;\n") => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), body);
   };
   const stop = (dir: string, extra: object = {}) =>
     runHook("verify-on-stop.mjs", { hook_event_name: "Stop", ...extra }, dir);
 
-  it("blocks the stop and returns the output when tests fail on changed code", () => {
+  it("blocks the stop and returns the output when tests fail on a new code file", () => {
     const dir = repo({ test: 1 });
-    writeSrc(dir);
+    write(dir, "src/feature.ts");
     const { status, stderr } = stop(dir);
     expect(status).toBe(2);
     expect(stderr).toContain("$ npm test");
@@ -165,54 +191,123 @@ describe("AC3: quality gate on stop", () => {
     expect(stderr).not.toContain("$ npm run typecheck");
   });
 
+  it("sees an unstaged edit to a tracked file (porcelain line starting with a space)", () => {
+    const dir = repo({ test: 1 });
+    write(dir, "src/feature.ts");
+    commit(dir, "feat(x): add feature");
+    publish(dir);
+    write(dir, "src/feature.ts", "export const x = 2;\n");
+    expect(stop(dir).status).toBe(2);
+  });
+
+  it("sees a code file that was renamed away from a code path", () => {
+    const dir = repo({ test: 1 });
+    write(dir, "src/feature.ts");
+    commit(dir, "feat(x): add feature");
+    publish(dir);
+    mkdirSync(path.join(dir, "notes"));
+    sh(dir, "mv", "src/feature.ts", "notes/feature.ts");
+    expect(stop(dir).status).toBe(2);
+  });
+
   it("blocks the stop when typecheck fails on code already committed on the branch", () => {
     const dir = repo({ typecheck: 1 });
-    writeSrc(dir);
+    write(dir, "src/feature.ts");
     commit(dir, "feat(x): green — something");
     const { status, stderr } = stop(dir);
     expect(status).toBe(2);
     expect(stderr).toContain("$ npm run typecheck");
   });
 
+  it("treats a change to a hook script as code", () => {
+    const dir = repo({ test: 1 });
+    write(dir, ".claude/hooks/new-hook.mjs");
+    expect(stop(dir).status).toBe(2);
+  });
+
   it("lets Claude stop when the gates pass", () => {
     const dir = repo();
-    writeSrc(dir);
+    write(dir, "src/feature.ts");
     expect(stop(dir).status).toBe(0);
   });
 
-  it("does not run anything when no code changed", () => {
+  it("does not run anything when only docs changed, in the tree or on the branch", () => {
     const dir = repo({ typecheck: 1, test: 1 });
-    writeFileSync(path.join(dir, "notes.md"), "docs only\n");
+    write(dir, "docs/notes.md", "committed docs\n");
+    commit(dir, "docs: notes");
+    write(dir, "notes.md", "uncommitted docs\n");
     expect(stop(dir).status).toBe(0);
   });
 
   it("allows a clean tree whose HEAD is a TDD red commit", () => {
     const dir = repo({ test: 1 });
-    writeSrc(dir);
+    write(dir, "src/feature.test.ts");
     commit(dir, "test(x): red — rejects a skipped stage");
     const { status, stderr } = stop(dir);
     expect(status).toBe(0);
     expect(stderr).toContain("red commit");
   });
 
-  it("still checks uncommitted work on top of a red commit", () => {
+  it("still checks a new file on top of a red commit", () => {
     const dir = repo({ test: 1 });
-    writeSrc(dir);
+    write(dir, "src/feature.test.ts");
     commit(dir, "test(x): red — rejects a skipped stage");
-    writeFileSync(path.join(dir, "src", "more.ts"), "export const y = 2;\n");
+    write(dir, "src/more.ts");
+    expect(stop(dir).status).toBe(2);
+  });
+
+  it("still checks an edit to a tracked file on top of a red commit (the green step)", () => {
+    const dir = repo({ test: 1 });
+    write(dir, "src/feature.ts");
+    commit(dir, "feat(x): scaffold");
+    publish(dir);
+    write(dir, "src/feature.test.ts");
+    commit(dir, "test(x): red — rejects a skipped stage");
+    write(dir, "src/feature.ts", "export const x = 2;\n");
     expect(stop(dir).status).toBe(2);
   });
 
   it("never loops: allows the stop when stop_hook_active is set", () => {
     const dir = repo({ test: 1 });
-    writeSrc(dir);
+    write(dir, "src/feature.ts");
     expect(stop(dir, { stop_hook_active: true }).status).toBe(0);
   });
 
   it("honours the REFERFLOW_SKIP_STOP_CHECKS escape hatch", () => {
     const dir = repo({ test: 1 });
-    writeSrc(dir);
+    write(dir, "src/feature.ts");
     const { status } = runHook("verify-on-stop.mjs", {}, dir, { REFERFLOW_SKIP_STOP_CHECKS: "1" });
     expect(status).toBe(0);
+  });
+});
+
+describe("AC4 (security): Claude never approves or requests changes on a PR", () => {
+  const bash = (command: string) =>
+    runHook("guard-bash.mjs", { tool_name: "Bash", tool_input: { command } }, "/repo");
+
+  it.each([
+    "gh pr review 21 --approve",
+    "gh pr review 21 -a",
+    "gh pr review 21 --request-changes --body-file -",
+    "gh pr review 21 -r -b 'no'",
+    "git status && gh pr review 21 --approve",
+    "gh pr review --approve=true 21",
+  ])("blocks `%s`", (command) => {
+    const { status, stderr } = bash(command);
+    expect(status).toBe(2);
+    expect(stderr).toContain("never approves");
+  });
+
+  it.each([
+    "gh pr review 21 --comment --body-file review.md",
+    "gh pr view 21 --json reviews",
+    "gh pr review 21 -c && git log -a",
+    "git commit -a -m 'review notes'",
+  ])("allows `%s`", (command) => {
+    expect(bash(command).status).toBe(0);
+  });
+
+  it("fails closed when its input is not JSON", () => {
+    expect(runHook("guard-bash.mjs", "{", "/repo").status).toBe(2);
   });
 });
