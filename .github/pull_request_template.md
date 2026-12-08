@@ -11,6 +11,16 @@
 
 - [ ] `npm run lint && npm run typecheck && npm test`
 - [ ] TDD: failing tests committed before implementation (red → green → refactor)
+- [ ] Integration test for DB-backed code (`tests/integration/`) and E2E for user-facing flows
+
+## Security checklist ([Definition of Done](../docs/process/definition-of-done.md#security-acceptance-criteria))
+
+- [ ] Every read/write authenticates and goes through a policy function in `src/lib/auth/`
+- [ ] No candidate-facing path can reach `PrivateNote`
+- [ ] All input and AI output parsed with Zod; URLs http(s) only; no server fetch of user URLs
+- [ ] Quota / duplicate / status rules enforced server-side in the write transaction
+- [ ] No raw unsafe SQL, no `dangerouslySetInnerHTML`, no secrets in code, logs or `NEXT_PUBLIC_`
+- [ ] Gitleaks, `npm audit` and CodeQL green; `/review-pr` security findings resolved
 
 ## AI disclosure
 
