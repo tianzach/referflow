@@ -99,6 +99,43 @@ test.describe("AC6: session", () => {
   });
 });
 
+test.describe("AC6: sign-out can't be undone by a late response", () => {
+  // Regression: the Auth.js proxy wrapper re-issued the session cookie on every request, so a
+  // router prefetch sent before sign-out and answered after it signed the user back in.
+  test("a prefetch that answers after sign-out doesn't restore the session", async ({ page }) => {
+    let prefetchHeld!: () => void;
+    const held = new Promise<void>((resolve) => (prefetchHeld = resolve));
+    let releasePrefetch!: () => void;
+    const released = new Promise<void>((resolve) => (releasePrefetch = resolve));
+    const fulfilled: Promise<void>[] = [];
+
+    await signUp(page, { name: "Pat Prefetch", email: uniqueEmail("prefetch") });
+    await expect(page).toHaveURL("/candidate");
+    await page.route("**/*", async (route) => {
+      if (!route.request().headers()["next-router-prefetch"]) return route.continue();
+      // Sent now, with the session cookie; delivered to the page only after sign-out.
+      const response = await route.fetch();
+      prefetchHeld();
+      fulfilled.push(released.then(() => route.fulfill({ response })));
+    });
+    // Navigating within the app makes the router prefetch the header links again.
+    await page.goto("/candidate");
+    await held;
+
+    const signOutResponse = page.waitForResponse(
+      (response) => response.request().method() === "POST",
+    );
+    await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+    await signOutResponse;
+    releasePrefetch();
+    await Promise.all(fulfilled);
+    await page.unrouteAll({ behavior: "wait" });
+
+    await page.goto("/candidate");
+    await expect(page).toHaveURL("/sign-in?callbackUrl=%2Fcandidate");
+  });
+});
+
 test.describe("AC2: one message for every failed sign-in", () => {
   test("an unknown email and a wrong password look the same", async ({ page }) => {
     const email = uniqueEmail("enumeration");
