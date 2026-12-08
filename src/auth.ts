@@ -1,7 +1,6 @@
 import bcrypt from "bcryptjs";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { authConfig } from "@/auth.config";
 import { verifyCredentials } from "@/lib/auth/credentials";
 import { SIGN_IN_LIMIT, checkSignInRate } from "@/lib/auth/rate-limit";
 import { emailSchema } from "@/lib/auth/sign-up-input";
@@ -13,8 +12,27 @@ class RateLimited extends CredentialsSignin {
   code = "rate_limited";
 }
 
+/**
+ * Sessions are JWTs: Auth.js runs the Credentials provider only with JWT sessions. They last
+ * 7 days from sign-in; src/proxy.ts only reads the cookie, so requests don't extend them.
+ */
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  ...authConfig,
+  pages: { signIn: "/sign-in" },
+  session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60 },
+  callbacks: {
+    jwt({ token, user }) {
+      if (user?.id && user.role) {
+        token.id = user.id;
+        token.role = user.role;
+      }
+      return token;
+    },
+    session({ session, token }) {
+      session.user.id = token.id;
+      session.user.role = token.role;
+      return session;
+    },
+  },
   providers: [
     Credentials({
       credentials: { email: { type: "email" }, password: { type: "password" } },
