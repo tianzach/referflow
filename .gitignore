@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+# Stryker mutation testing: reports and sandbox copies of the project
+/reports/
+/.stryker-tmp/
 
 # next.js
 /.next/
