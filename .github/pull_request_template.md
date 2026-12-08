@@ -13,7 +13,7 @@
 - [ ] TDD: failing tests committed before implementation (red → green → refactor)
 - [ ] Integration test for DB-backed code (`tests/integration/`) and E2E for user-facing flows
 
-## Security checklist ([Definition of Done](../docs/process/definition-of-done.md#security-acceptance-criteria))
+## Security checklist ([Definition of Done](https://github.com/tianzach/referflow/blob/main/docs/process/definition-of-done.md#security-acceptance-criteria))
 
 - [ ] Every read/write authenticates and goes through a policy function in `src/lib/auth/`
 - [ ] No candidate-facing path can reach `PrivateNote`

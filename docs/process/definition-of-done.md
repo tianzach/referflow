@@ -31,7 +31,8 @@ These apply to every PR. A reviewer who cannot tick one requests changes.
       writes a `StatusChange` row (A09).
 - [ ] **Injection and XSS (A03):** no `$queryRawUnsafe`/`$executeRawUnsafe` and no
       `dangerouslySetInnerHTML`. User text is rendered as text.
-- [ ] **SSRF (A10):** the server does not fetch user-supplied URLs.
+- [ ] **SSRF (A10):** the server never fetches a user-supplied URL without an allowlist (the
+      CLAUDE.md rule). Today nothing needs to, so no such fetch exists.
 - [ ] **Secrets (A02/A05):** no secrets in code, logs or `NEXT_PUBLIC_` variables. Gitleaks
       (pre-commit and CI) is green.
 - [ ] **Dependencies (A06/A08):** `npm audit` is green, and any new dependency is justified in the PR.
