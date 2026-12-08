@@ -21,15 +21,18 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Check for the API key
+      # Either credential works: a Claude subscription token (`claude setup-token`, billed to the
+      # subscription) or a Console API key (billed per token). Set one of the two.
+      - name: Check for a Claude credential
         id: gate
         env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          if [ -n "$ANTHROPIC_API_KEY" ]; then
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || [ -n "$ANTHROPIC_API_KEY" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning title=AI review skipped::Add the ANTHROPIC_API_KEY repository secret (README → CI/CD pipeline)."
+            echo "::warning title=AI review skipped::Add the CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY repository secret (README → CI/CD pipeline)."
           fi
       - uses: actions/checkout@v4
         if: steps.gate.outputs.ready == 'true'
@@ -42,6 +45,7 @@ jobs:
           # The project's Stop hook runs typecheck + tests; here that is the CI jobs' work.
           REFERFLOW_SKIP_STOP_CHECKS: "1"
         with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |

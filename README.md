@@ -71,7 +71,7 @@ flowchart LR
 | 4     | Dependency audit            | PR, main                     | none                                                                                 |
 | 5     | Secrets scan (Gitleaks)     | PR, main                     | none                                                                                 |
 | 6     | SAST (CodeQL)               | PR, main, weekly             | none                                                                                 |
-| 7     | AI review (Claude)          | PR opened / reopened / ready | `ANTHROPIC_API_KEY` (repository)                                                     |
+| 7     | AI review (Claude)          | PR opened / reopened / ready | `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` (repository)                        |
 | 8     | Preview deploy (Vercel)     | PR, after 1–3                | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL` (`preview` env) |
 | 9     | Production deploy (Vercel)  | push to main, after 1–5      | the same four names in the `production` env, which only `main` can deploy to         |
 
@@ -106,9 +106,13 @@ holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts 
    unmerged migrations land in the preview database, so reset it if a PR changes a migration
    it already applied.
 2. **Vercel project.** Run `npx vercel@68.7.0 login`, then `npx vercel@68.7.0 link` in the repo
-   root. This writes `.vercel/project.json` (git-ignored) with `orgId` and `projectId`. In the
-   project's Environment Variables, set `DATABASE_URL` (the pooled URL, per environment),
-   `AUTH_SECRET` (`npx auth secret`) and `ANTHROPIC_API_KEY`.
+   root. This writes `.vercel/project.json` (git-ignored) with `orgId` and `projectId`. Set the
+   project's framework to Next.js and its Node.js version to 24.x (a project created before its
+   first link starts as "Other"). In its Environment Variables, set `DATABASE_URL` (the pooled
+   URL, per environment) as a **non-sensitive** variable: `vercel pull` writes sensitive values
+   as placeholders, and the CI build needs the real URL. `AUTH_SECRET` (`npx auth secret`) can
+   be sensitive, since only the running app reads it. Don't run `vercel deploy` by hand first: a
+   project's first deployment always becomes its production deployment.
 3. **GitHub environments.** `production` accepts deployments from `main` only (Settings →
    Environments). Then set the four deploy secrets in each environment. For `DATABASE_URL`, use
    the direct (non-pooled) URL, which migrations need:
@@ -120,10 +124,14 @@ holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts 
      gh secret set VERCEL_PROJECT_ID --env "$env"
      gh secret set DATABASE_URL --env "$env"   # the URL of that environment's database
    done
-   gh secret set ANTHROPIC_API_KEY             # repository secret, for the AI review
+   gh secret set CLAUDE_CODE_OAUTH_TOKEN       # repository secret, for the AI review
    ```
 
-   A Vercel token is account-wide, so the preview job's token could also deploy to production.
+   The AI review accepts a Claude subscription token (from `claude setup-token`, billed to the
+   subscription) or, instead, an `ANTHROPIC_API_KEY` repository secret (billed per token).
+
+   A Vercel token covers its whole scope (a team or the full account), so the preview job's
+   token could also deploy to production.
    Scoping the database URLs per environment is what keeps production data out of PR runs.
 
 4. **Branch protection.** Protect `main` and require every check above by its job name.
