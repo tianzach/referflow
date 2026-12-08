@@ -138,7 +138,8 @@ test.describe("AC6: no dead links; calls to action point to in-page sections", (
         await expect(page.locator(href), `target of "${href}"`).toHaveCount(1);
       } else {
         expect(href, `link "${href}" should be a same-site path`).toMatch(/^\/[\w/-]*$/);
-        const response = await page.request.get(href);
+        // No redirects: a link to a protected page would otherwise "load" as the sign-in page.
+        const response = await page.request.get(href, { maxRedirects: 0 });
         expect(response.status(), `GET ${href}`).toBe(200);
       }
     }

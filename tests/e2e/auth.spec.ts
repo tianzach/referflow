@@ -13,9 +13,12 @@ function uniqueEmail(label: string): string {
   return `e2e-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
 }
 
-async function signUp(page: Page, { name, email }: { name: string; email: string }) {
+type NewAccount = { name: string; email: string; role?: "candidate" | "referrer" };
+
+async function signUp(page: Page, { name, email, role = "candidate" }: NewAccount) {
   await page.goto("/sign-up");
-  await page.getByRole("radio", { name: /looking for referrals/ }).check();
+  const roleLabel = role === "referrer" ? /I give referrals/ : /looking for referrals/;
+  await page.getByRole("radio", { name: roleLabel }).check();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
@@ -51,6 +54,35 @@ test.describe("AC5: sign-up", () => {
     await expect(page).toHaveURL("/candidate");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("My referral requests");
     await expect(page.getByRole("main")).toContainText("Welcome, Avery Applicant.");
+  });
+
+  test("a new referrer signs up and lands on /referrer", async ({ page }) => {
+    await signUp(page, { name: "Remy Referrer", email: uniqueEmail("referrer"), role: "referrer" });
+
+    await expect(page).toHaveURL("/referrer");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review queue");
+  });
+
+  // Review of PR #27: failed sign-ins are logged for unknown emails too, and sign-up used to sign
+  // in straight into that limit and crash after creating the account.
+  test("an email with 5 failed sign-ins can still sign up", async ({ page }) => {
+    const email = uniqueEmail("prelimited");
+    await page.goto("/sign-in");
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await submitSignIn(page, email, `guess number ${attempt}`);
+    }
+
+    await signUp(page, { name: "Lena Late", email });
+    await expect(page).toHaveURL("/candidate");
+  });
+
+  test("the demo accounts' addresses can't be registered", async ({ page }) => {
+    await signUp(page, { name: "Not Riley", email: "Referrer.Demo@example.com" });
+
+    await expect(page.getByLabel("Email", { exact: true })).toHaveAccessibleDescription(
+      /demo account/,
+    );
+    await expect(page).toHaveURL("/sign-up");
   });
 
   test("reports each invalid field next to it", async ({ page }) => {
@@ -97,9 +129,7 @@ test.describe("AC6: session", () => {
     await page.goto("/candidate");
     await expect(page).toHaveURL("/sign-in?callbackUrl=%2Fcandidate");
   });
-});
 
-test.describe("AC6: sign-out can't be undone by a late response", () => {
   // Regression: the Auth.js proxy wrapper re-issued the session cookie on every request, so a
   // router prefetch sent before sign-out and answered after it signed the user back in.
   test("a prefetch that answers after sign-out doesn't restore the session", async ({ page }) => {
@@ -238,7 +268,7 @@ test.describe("AC7: demo accounts", () => {
   });
 
   test("the demo password never reaches the browser", async ({ page }) => {
-    const password = process.env.DEMO_PASSWORD;
+    const password = process.env.DEMO_PASSWORD ?? "";
     test.skip(!password, "DEMO_PASSWORD is not set for the test run");
 
     const bodies: string[] = [];
@@ -253,7 +283,11 @@ test.describe("AC7: demo accounts", () => {
     await page.waitForLoadState("networkidle");
 
     expect(bodies.length).toBeGreaterThan(0);
-    for (const body of bodies) expect(body).not.toContain(password);
+    // Look for it as typed, URL-encoded and JSON-escaped.
+    const forms = [password, encodeURIComponent(password), JSON.stringify(password).slice(1, -1)];
+    for (const body of bodies) {
+      for (const form of forms) expect(body).not.toContain(form);
+    }
   });
 });
 
