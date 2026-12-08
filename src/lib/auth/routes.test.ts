@@ -104,6 +104,8 @@ describe("AC4 (security): callbackUrl only accepts same-site paths", () => {
     "/\n/evil.example",
     "/.//evil.example",
     "/candidate/..//evil.example",
+    // Malformed percent-encoding: decodeURIComponent throws on it.
+    "/candidate%E0%A4%A",
   ])("falls back to home for %j", (raw) => {
     expect(safeCallbackUrl(raw, "/referrer")).toBe("/referrer");
   });

@@ -82,9 +82,40 @@ describe("AC1: validates sign-up input", () => {
     }
   });
 
-  it("rejects input that is not an object", () => {
-    expect(parseSignUp(null).ok).toBe(false);
-    expect(parseSignUp("ada@example.com").ok).toBe(false);
+  it.each([
+    ["a missing name", { name: undefined }, "name", "Enter your name."],
+    ["a blank name", { name: "   " }, "name", "Enter your name."],
+    ["a name over 80 characters", { name: "x".repeat(81) }, "name", "Use at most 80 characters."],
+    ["a missing email", { email: undefined }, "email", "Enter a valid email."],
+    ["an invalid email", { email: "ada@" }, "email", "Enter a valid email."],
+    ["a missing password", { password: undefined }, "password", "Enter a password."],
+    ["a short password", { password: "1234567" }, "password", "Use at least 8 characters."],
+    [
+      "a password over 72 bytes",
+      { password: "é".repeat(37) },
+      "password",
+      "Use at most 72 bytes (fewer if you use accented letters or emoji).",
+    ],
+    ["an unknown role", { role: "ADMIN" }, "role", "Choose candidate or referrer."],
+  ])("shows the form's message for %s", (_label, override, field, message) => {
+    expect(parseSignUp({ ...valid, ...override })).toEqual({
+      ok: false,
+      error: { fieldErrors: { [field]: message } },
+    });
+  });
+
+  it.each([null, "ada@example.com"])("asks for every field when the input is %j", (input) => {
+    expect(parseSignUp(input)).toEqual({
+      ok: false,
+      error: {
+        fieldErrors: {
+          name: "Required.",
+          email: "Required.",
+          password: "Required.",
+          role: "Required.",
+        },
+      },
+    });
   });
 });
 
