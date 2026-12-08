@@ -1,7 +1,10 @@
 name: CI
 
-# Lint, format, typecheck, unit tests with coverage, Playwright E2E against a production build,
-# dependency audit. AI review and Vercel deploys are added later for Project 3.
+# The ReferFlow pipeline (issue #20), one job per stage:
+#   quality → lint + Prettier + tsc      test → Vitest + 70% coverage gate     e2e → Playwright
+#   audit → npm audit                    secrets → Gitleaks (full history)     ai-review → Claude
+#   preview → Vercel preview (PRs)       production → Vercel prod (push to main, after every gate)
+# SAST (CodeQL) runs in codeql.yml. Jobs that need a secret skip with a warning until it is set.
 on:
   pull_request:
   push:
@@ -12,7 +15,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseded PR runs are cancelled; runs on main are not, so a production deploy is never cut off.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
@@ -65,7 +69,7 @@ jobs:
           retention-days: 14
 
   audit:
-    name: Dependency audit
+    name: Dependency audit (npm audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,3 +78,150 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm audit --audit-level=high --omit=dev
+
+  secrets:
+    name: Secrets scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan every commit, not just the tip
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No GITLEAKS_LICENSE: not needed for repositories owned by a personal account.
+
+  ai-review:
+    name: AI review (Claude)
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Check for the API key
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::warning title=AI review skipped::Add the ANTHROPIC_API_KEY repository secret (README → CI/CD)."
+      - uses: actions/checkout@v4
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          use_sticky_comment: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are the automated reviewer for ReferFlow. Read CLAUDE.md and docs/architecture.md
+            first: they define the layering, the TDD commit convention and the security rules.
+            Read the PR (`gh pr view`, `gh pr diff`) and the issue it closes. The issue's
+            acceptance criteria are the spec.
+
+            Review with the C.L.E.A.R. framework and post ONE top-level comment with
+            `gh pr comment`, using these headings:
+            "## C.L.E.A.R. review (AI, claude-code-action)", then
+            C: Context (each AC implemented or not), L: Logic (bugs and edge cases), E: Evidence
+            (do the tests prove each AC; red commits before green for src/lib changes), A:
+            Architecture (thin actions, central policy in src/lib/auth, pure domain code), R: Risk
+            (OWASP Top 10, and PrivateNote must never reach candidate-facing code), AI disclosure
+            (is the PR template's block filled in), and a one-line suggested verdict.
+            Cite file:line for every finding and only report what you can point to in the diff.
+            Use inline comments only for blocker or major findings. Never approve or request changes.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Read,Grep,Glob"
+
+  preview:
+    name: Preview deploy (Vercel)
+    if: github.event_name == 'pull_request'
+    needs: [quality, test, e2e]
+    runs-on: ubuntu-latest
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+    steps:
+      - name: Check for Vercel secrets
+        id: gate
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Preview deploy skipped::Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (README → CI/CD)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.gate.outputs.ready == 'true'
+        run: npm ci
+      - name: Apply migrations to the preview database
+        if: steps.gate.outputs.ready == 'true' && env.DATABASE_URL != ''
+        run: npx prisma migrate deploy
+      - name: Build and deploy
+        id: deploy
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          npx --yes vercel@68 pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          npx --yes vercel@68 build --token="$VERCEL_TOKEN"
+          url="$(npx --yes vercel@68 deploy --prebuilt --token="$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  production:
+    name: Production deploy (Vercel)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, test, e2e, audit, secrets]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    steps:
+      - name: Check for Vercel secrets
+        id: gate
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Production deploy skipped::Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (README → CI/CD)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.gate.outputs.ready == 'true'
+        run: npm ci
+      - name: Apply migrations to the production database
+        if: steps.gate.outputs.ready == 'true' && env.DATABASE_URL != ''
+        run: npx prisma migrate deploy
+      - name: Build and deploy
+        id: deploy
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          npx --yes vercel@68 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@68 build --prod --token="$VERCEL_TOKEN"
+          url="$(npx --yes vercel@68 deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Production: $url" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,36 @@
+name: CodeQL
+
+# SAST gate (issue #20): GitHub CodeQL with the security-extended query suite. Findings show up in
+# the Security tab and as PR annotations.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1" # weekly, Monday 05:23 UTC, to catch newly published queries
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: SAST (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - src/generated
+              - docs/session-logs
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript
