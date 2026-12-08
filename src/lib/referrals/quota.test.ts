@@ -222,6 +222,7 @@ describe("AC5: rejects companies the referrer doesn't offer, and referrers who a
   it.each([
     ["a company not in the list", "Meta", ["Stripe", "Google"]],
     ["a longer name that only starts the same", "Stripe Inc", ["Stripe"]],
+    ["the same letters split into other words", "Janes Treet", ["Jane Street"]],
     ["an empty company list", "Stripe", []],
   ])("rejects %s with COMPANY_NOT_OFFERED", (_label, company, companies) => {
     const result = canSubmitRequest(

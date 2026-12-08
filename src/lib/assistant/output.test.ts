@@ -74,6 +74,11 @@ describe("AC2: accepts output wrapped in a ```json or bare ``` code fence", () =
     expect(parseAssistantOutput(text)).toEqual({ ok: true, value: valid });
   });
 
+  it("leaves the word json alone inside a bare fence", () => {
+    const value = { ...valid, blurb: "Jane designed JSON APIs in two internships." };
+    expect(parseAssistantOutput(fenced(raw(value), ""))).toEqual({ ok: true, value });
+  });
+
   it("still validates the fenced JSON", () => {
     expect(parseAssistantOutput(fenced(raw({ ...valid, matchScore: "high" })))).toEqual(
       mismatch("matchScore"),
@@ -87,6 +92,7 @@ describe("AC2: accepts output wrapped in a ```json or bare ``` code fence", () =
     ["another info string", fenced(raw(valid), "js")],
     ["an unclosed fence", "```json\n" + raw(valid)],
     ["a closing fence missing a backtick", fenced(raw(valid)).slice(0, -1)],
+    ["an opening fence missing a backtick", fenced(raw(valid), "").slice(1)],
     ["two fenced blocks", `${fenced(raw(valid))}\n${fenced(raw(valid))}`],
   ])("returns INVALID_JSON for %s", (_label, text) => {
     expect(parseAssistantOutput(text)).toEqual(invalidJson);
