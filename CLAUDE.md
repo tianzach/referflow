@@ -137,23 +137,29 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 
 ## Claude Code tooling
 
-| Piece | Where                                 | What it enforces / does                                                    |
-| ----- | ------------------------------------- | -------------------------------------------------------------------------- |
-| Hook  | `PreToolUse` → `protect-files.mjs`    | Blocks edits to `src/generated/**`, migrations, lockfile, `.git/`, `.env*` |
-| Hook  | `PostToolUse` → `format-and-lint.mjs` | Prettier + `eslint --fix` on the edited file; leftover lint errors go back |
-| Hook  | `Stop` → `verify-on-stop.mjs`         | `typecheck` + `npm test` before a turn ends (skips TDD red commits, docs)  |
-| Skill | `/tdd-issue <n>`                      | Issue → branch → red/green/refactor per AC → PR (writer)                   |
-| Skill | `/review-pr <n> [--post]`             | C.L.E.A.R. review from a fresh session with both sub-agents (reviewer)     |
-| Agent | `clear-reviewer`                      | Context, Logic, Evidence, Architecture; read-only                          |
-| Agent | `security-reviewer`                   | OWASP + the invariants above (PrivateNote, policy, Zod, SSRF); read-only   |
-| MCP   | `.mcp.json` → Playwright              | Drive the running app on localhost to verify UI before writing E2E specs   |
+| Piece | Where                                 | What it enforces / does                                                     |
+| ----- | ------------------------------------- | --------------------------------------------------------------------------- |
+| Hook  | `PreToolUse` → `protect-files.mjs`    | Blocks edits to `src/generated/**`, migrations, lockfile, `.git/`, `.env*`  |
+| Hook  | `PreToolUse` → `guard-bash.mjs`       | Blocks `gh pr review --approve` / `--request-changes`: Claude never decides |
+| Hook  | `PostToolUse` → `format-and-lint.mjs` | Prettier + `eslint --fix` on the edited file; leftover lint errors go back  |
+| Hook  | `Stop` → `verify-on-stop.mjs`         | `typecheck` + `npm test` before a turn ends (skips TDD red commits, docs)   |
+| Skill | `/tdd-issue <n>`                      | Issue → branch → red/green/refactor per AC → PR (writer)                    |
+| Skill | `/review-pr <n>`                      | C.L.E.A.R. review from a fresh session → `.review-pr/<n>/review.md`         |
+| Agent | `clear-reviewer`                      | Context, Logic, Evidence, Architecture; `Read`/`Grep`/`Glob` only           |
+| Agent | `security-reviewer`                   | OWASP + the invariants above (PrivateNote, policy, Zod, SSRF); read-only    |
+| MCP   | `.mcp.json` → Playwright              | Drive the running app on localhost to verify UI before writing E2E specs    |
 
-Hooks live in `.claude/hooks/` and are tested in `tests/unit/claude-hooks.test.ts`. If a Stop
-check must be skipped, set `REFERFLOW_SKIP_STOP_CHECKS=1` and say why in the PR.
+Hooks live in `.claude/hooks/` and are tested in `tests/unit/claude-hooks.test.ts`. The guard
+hooks fail closed (exit 2 on unreadable input). On a branch that touches code, the Stop hook
+runs typecheck + tests at **every** turn end (about 10 s). If it must be skipped, set
+`REFERFLOW_SKIP_STOP_CHECKS=1` and say why in the PR. Commits go through the Gitleaks pre-commit
+hook (`.githooks/`, enabled by `npm install`), so install it first: `brew install gitleaks`
+(version 8.19 or later).
 
-**Writer/reviewer:** the session that writes a PR never reviews it. Review from a fresh session
-(`claude -p "/review-pr <n> --post" --allowedTools "Bash(gh pr review:*)"`), then the partner adds a
-human C.L.E.A.R. review. Claude never posts `--approve`.
+**Writer/reviewer:** the session that writes a PR never reviews it. Review from a fresh session,
+then the partner adds a human C.L.E.A.R. review:
+`claude -p "/review-pr <n>" --permission-mode acceptEdits && gh pr review <n> --comment --body-file .review-pr/<n>/review.md`.
+The skill writes the review, and the shell posts it.
 
 **Parallel work:** one git worktree per issue, so two features can run in two sessions at once:
 `git worktree add ../Project3-<n>-<slug> -b feature/<n>-<slug> origin/main`, then symlink or
@@ -162,7 +168,8 @@ after the merge.
 
 ## Context management
 
-How we keep sessions focused is documented in `docs/claude-workflow/context-management.md`.
+How we keep sessions focused is documented in `docs/claude-workflow/context-management.md`, and
+what goes in this file versus per-developer auto-memory in `docs/claude-workflow/memory.md`.
 In short: `/clear` between unrelated tasks, `/compact` with a focus hint at phase boundaries,
 `claude --continue` / `--resume` to pick a task back up, and subagents for wide exploration.
 

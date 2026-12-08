@@ -69,7 +69,7 @@ Result:
 ```
 </details>
 
-**Annotation (#19, AC3).** A code file is now dirty, so the Stop hook `verify-on-stop.mjs` runs `npm run typecheck` and `npm test` before the session may end. Both pass (the file is valid TypeScript), so the stop is allowed. The temporary file was deleted by hand afterwards.
+**Annotation (#19, AC3).** An untracked code file is now in the tree, so the Stop hook `verify-on-stop.mjs` runs `npm run typecheck` and `npm test` before the session may end. Both pass (the file is valid TypeScript) and the stop is allowed. A passing hook prints nothing that appears in this log, so the run itself is not visible here. AC3 is proven by `tests/unit/claude-hooks.test.ts`. The `/review-pr` run on PR #21 also found that v1 of this hook missed *unstaged edits to tracked files*, which this check never exercised. That was fixed in the follow-up commit with tests. The temporary file was deleted by hand afterwards.
 
 <details><summary>🔧 #6 TodoWrite — </summary>
 
