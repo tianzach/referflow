@@ -31,8 +31,11 @@ assigned-referrer rule the status machine uses. Domain code never imports from `
 
 ## Domain model
 
-- **User** — `role` is `CANDIDATE` or `REFERRER` (one role per account). Auth.js `Account` and
-  `Session` hang off it.
+- **User** — `role` is `CANDIDATE` or `REFERRER` (one role per account), chosen at sign-up, and a
+  bcrypt `passwordHash`. Auth.js `Account` and `Session` hang off it, unused until an OAuth
+  provider is added: sessions are JWT cookies.
+- **SignInAttempt** — one row per failed sign-in (`email`, `createdAt`), so the rate limit holds
+  across serverless instances. Cleared for an email when it signs in.
 - **ReferrerProfile** — 1:1 with a referrer user: `companies` they can refer to, `monthlyQuota`,
   `acceptingRequests`.
 - **ReferralRequest** — candidate → referrer for one `company` + `roleTitle`, with `jobDescription`,
@@ -40,6 +43,39 @@ assigned-referrer rule the status machine uses. Domain code never imports from `
 - **StatusChange** — append-only audit row for every transition (`from`, `to`, `actorId`, `reason`).
 - **PrivateNote** — referrer-only note on a request. Never returned to a candidate.
 - **InterviewFeedback** — referrer-written, candidate-visible feedback per interview round.
+
+## Authentication (issue #26)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant P as src/proxy.ts
+  participant S as Page / server action
+  participant A as Auth.js Credentials
+  participant DB as PostgreSQL
+  B->>P: GET /candidate (session cookie)
+  P->>P: getToken() → routeAccess(path, role)
+  P-->>B: redirect to /sign-in?callbackUrl=… or own home
+  P->>S: allowed
+  S->>S: requireUser(role) re-checks on the server
+  B->>S: sign-in form (server action)
+  S->>A: signIn("credentials")
+  A->>DB: failed attempts in the last 15 min
+  A->>DB: user by email, bcrypt.compare
+  A-->>S: user {id, role, name} or one generic error
+  S-->>B: JWT cookie, redirect to safeCallbackUrl or home
+```
+
+- Pure rules, unit-tested in `src/lib/auth/`: `parseSignUp` (AC1), `verifyCredentials` (AC2, a
+  hash comparison even for unknown emails), `checkSignInRate` (AC3) and `routeAccess` /
+  `safeCallbackUrl` (AC4, same-site paths only).
+- The proxy only reads the cookie. Sessions last 7 days from sign-in and are not extended by
+  browsing.
+- Demo accounts (`npm run db:seed`, password in `DEMO_PASSWORD`) are signed in by a server action,
+  so the password never reaches the browser. They skip the rate limit: the demo buttons already
+  let anyone in, and counting failures would let anyone lock them.
+- Sign-up says when an email is already registered. Without email verification a sign-up form
+  can't hide that, because a new address succeeds; the sign-in form never reveals it.
 
 ## Request status lifecycle
 
@@ -72,11 +108,12 @@ the same referrer for the same company + role (active = not terminal).
 
 ## Key decisions
 
-| Decision                                 | Why                                                                         |
-| ---------------------------------------- | --------------------------------------------------------------------------- |
-| Pure domain functions, thin actions      | Business rules are TDD-able without a DB or Next runtime                    |
-| One role per user                        | Matches the PRD; simplifies policy checks; can add multi-role later         |
-| Separate PrivateNote / InterviewFeedback | A visibility flag is one bug away from leaking private notes                |
-| Append-only StatusChange                 | Candidates get a timeline; audit trail for disputes (OWASP A09)             |
-| Prisma 7 client generated into `src/`    | Prisma 7 default; keeps generated types next to the app code                |
-| Server Actions over a separate REST API  | One deployable, colocated auth checks; route handlers only for AI streaming |
+| Decision                                 | Why                                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| Pure domain functions, thin actions      | Business rules are TDD-able without a DB or Next runtime                               |
+| One role per user                        | Matches the PRD; simplifies policy checks; can add multi-role later                    |
+| Separate PrivateNote / InterviewFeedback | A visibility flag is one bug away from leaking private notes                           |
+| Append-only StatusChange                 | Candidates get a timeline; audit trail for disputes (OWASP A09)                        |
+| Prisma 7 client generated into `src/`    | Prisma 7 default; keeps generated types next to the app code                           |
+| Server Actions over a separate REST API  | One deployable, colocated auth checks; route handlers only for AI streaming            |
+| JWT sessions, read-only proxy            | Credentials needs JWTs; a proxy that sets cookies can undo sign-out on a late response |
