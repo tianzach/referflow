@@ -14,7 +14,8 @@ const config = {
   reporters: ["clear-text", "progress", "html", "json"],
   htmlReporter: { fileName: "reports/mutation/index.html" },
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
-  thresholds: { high: 90, low: 80, break: null },
+  // The first run scored 96.4% and src/lib now scores 100%. `break` fails the run below 95%.
+  thresholds: { high: 98, low: 95, break: 95 },
 };
 
 export default config;

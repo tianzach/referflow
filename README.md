@@ -36,6 +36,7 @@ npm run dev                   # http://localhost:3000
 | ----------------------------------------------- | ------------------------------------------------- |
 | `npm run lint && npm run typecheck && npm test` | Gates required before any task is done            |
 | `npm run test:coverage`                         | Vitest with a 70% coverage gate on `src/lib/**`   |
+| `npm run test:mutation`                         | Stryker mutation score on `src/lib/**`, gate 95%  |
 | `npm run test:e2e`                              | Playwright E2E against a production build (:3100) |
 
 ## Claude Code setup in this repo
