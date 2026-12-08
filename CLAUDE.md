@@ -135,6 +135,31 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 - A09 Logging & Monitoring → status changes are audited in `StatusChange`.
 - A10 SSRF → never fetch user-supplied URLs server-side without an allowlist.
 
+## Claude Code tooling
+
+| Piece | Where                                 | What it enforces / does                                                    |
+| ----- | ------------------------------------- | -------------------------------------------------------------------------- |
+| Hook  | `PreToolUse` → `protect-files.mjs`    | Blocks edits to `src/generated/**`, migrations, lockfile, `.git/`, `.env*` |
+| Hook  | `PostToolUse` → `format-and-lint.mjs` | Prettier + `eslint --fix` on the edited file; leftover lint errors go back |
+| Hook  | `Stop` → `verify-on-stop.mjs`         | `typecheck` + `npm test` before a turn ends (skips TDD red commits, docs)  |
+| Skill | `/tdd-issue <n>`                      | Issue → branch → red/green/refactor per AC → PR (writer)                   |
+| Skill | `/review-pr <n> [--post]`             | C.L.E.A.R. review from a fresh session with both sub-agents (reviewer)     |
+| Agent | `clear-reviewer`                      | Context, Logic, Evidence, Architecture; read-only                          |
+| Agent | `security-reviewer`                   | OWASP + the invariants above (PrivateNote, policy, Zod, SSRF); read-only   |
+| MCP   | `.mcp.json` → Playwright              | Drive the running app on localhost to verify UI before writing E2E specs   |
+
+Hooks live in `.claude/hooks/` and are tested in `tests/unit/claude-hooks.test.ts`. If a Stop
+check must be skipped, set `REFERFLOW_SKIP_STOP_CHECKS=1` and say why in the PR.
+
+**Writer/reviewer:** the session that writes a PR never reviews it. Review from a fresh session
+(`claude -p "/review-pr <n> --post" --allowedTools "Bash(gh pr review:*)"`), then the partner adds a
+human C.L.E.A.R. review. Claude never posts `--approve`.
+
+**Parallel work:** one git worktree per issue, so two features can run in two sessions at once:
+`git worktree add ../Project3-<n>-<slug> -b feature/<n>-<slug> origin/main`, then symlink or
+install `node_modules` and run `npm run db:generate` there. Remove it with `git worktree remove`
+after the merge.
+
 ## Context management
 
 How we keep sessions focused is documented in `docs/claude-workflow/context-management.md`.
