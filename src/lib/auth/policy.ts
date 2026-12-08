@@ -83,3 +83,12 @@ export function canEditReferrerProfile(
 export function canSubmitRequest(user: SessionUser): PolicyResult {
   return allowIf(user.role === Role.CANDIDATE);
 }
+
+/**
+ * Only the owning candidate withdraws a request (#28 AC5). The status machine also lets the
+ * assigned referrer close an approved request, but that is the referrer's own action, recorded
+ * differently, so it must not pass as a withdrawal.
+ */
+export function canWithdrawRequest(user: SessionUser, request: RequestParties): PolicyResult {
+  return allowIf(partyOf(request, user) === "owner");
+}

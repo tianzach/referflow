@@ -3,17 +3,16 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { RequestStatus, Role } from "@/generated/prisma/enums";
-import { canSubmitRequest, canViewRequest } from "@/lib/auth/policy";
-import { db } from "@/lib/db";
+import { Role } from "@/generated/prisma/enums";
+import { canSubmitRequest } from "@/lib/auth/policy";
 import {
   newReferralRequestSchema,
   type NewReferralRequestInput,
 } from "@/lib/referrals/request-input";
-import { transition } from "@/lib/referrals/status-machine";
 import type { PlanError } from "@/lib/referrals/submit";
 import { requireUser } from "@/server/session";
 import { submitRequest } from "@/server/submit-request";
+import { withdrawRequest } from "@/server/withdraw-request";
 
 export type NewRequestField = keyof NewReferralRequestInput;
 export type NewRequestValues = Record<NewRequestField, string>;
@@ -99,35 +98,16 @@ export async function submitRequestAction(
   redirect(`/candidate/requests/${outcome.id}`);
 }
 
-const WITHDRAW_REASON = "Withdrawn by the candidate";
-
 const withdrawInput = z.object({ requestId: z.string().trim().min(1).max(64) });
 
 /**
- * Withdraw a request (AC5). The status machine decides whether the owner may close it; the update
- * also matches the status it was read in, so a request that moved on meanwhile isn't closed.
- * Anything not allowed is a silent no-op: the refreshed page shows the real state.
+ * Withdraw a request (AC5). `withdrawRequest` checks ownership and the status machine and only
+ * closes the request if its status is unchanged. Anything refused is a silent no-op: the
+ * refreshed page shows the real state, and someone else's request looks like a missing one.
  */
 export async function withdrawRequestAction(form: FormData): Promise<void> {
   const user = await requireUser(Role.CANDIDATE);
   const parsed = withdrawInput.safeParse({ requestId: form.get("requestId") });
-  if (!parsed.success) return;
-
-  const request = await db.referralRequest.findUnique({
-    where: { id: parsed.data.requestId },
-    select: { id: true, candidateId: true, referrerId: true, status: true },
-  });
-  if (!request || !canViewRequest(user, request).ok) return;
-
-  const move = transition(request, user, RequestStatus.CLOSED, { reason: WITHDRAW_REASON });
-  if (move.ok) {
-    await db.$transaction(async (tx) => {
-      const updated = await tx.referralRequest.updateMany({
-        where: { id: request.id, status: request.status },
-        data: { status: RequestStatus.CLOSED },
-      });
-      if (updated.count === 1) await tx.statusChange.create({ data: move.change });
-    });
-  }
+  if (parsed.success) await withdrawRequest(user, parsed.data.requestId);
   refresh();
 }
