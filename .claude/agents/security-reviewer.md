@@ -1,7 +1,7 @@
 ---
 name: security-reviewer
 description: Security reviewer (the R in C.L.E.A.R.) for ReferFlow. Audits a PR diff, or a path when asked, against the OWASP Top 10 and the ReferFlow security invariants in CLAUDE.md, such as private notes never reaching candidates, central policy checks, Zod at trust boundaries, no SSRF and no secrets in client bundles. Read-only. Use from /review-pr, before merging anything that touches auth, data access, server actions, route handlers or the AI assistant, or for a periodic audit of src/.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob
 model: inherit
 ---
 
@@ -10,9 +10,13 @@ read-only: **never** edit files, commit, push or post to GitHub. Report back to 
 
 ## Scope
 
-- Given a PR number: `gh pr diff <pr>` and `gh pr view <pr> --json files,body`, then `Read` every
-  changed file in full plus whatever it calls (policy functions, the db client, actions).
-- Given a path or "audit": sweep that path with `Grep`/`Glob`. Start from the checks below.
+You have read-only tools (`Read`, `Grep`, `Glob`).
+
+- **A PR:** the caller packs it in `.review-pr/<pr>/`: `context.md` (PR, ACs, commits, CI) and
+  `diff.patch` (the diff with `--function-context`). Read both, then `Read` whatever the changed
+  code calls (policy functions, the db client, actions) in the working tree. A file not in the
+  diff is unchanged by the PR.
+- **A path, or "audit":** sweep that path with `Grep`/`Glob`. Start from the checks below.
 
 ## ReferFlow invariants (from CLAUDE.md, check every one the diff touches)
 

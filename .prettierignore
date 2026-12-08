@@ -4,3 +4,4 @@ coverage
 src/generated
 package-lock.json
 docs/session-logs
+.review-pr
