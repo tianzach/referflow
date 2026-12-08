@@ -6,6 +6,7 @@ import {
   canReadPrivateNote,
   canSubmitRequest,
   canViewRequest,
+  canWithdrawRequest,
   canWriteFeedback,
   canWritePrivateNote,
   type SessionUser,
@@ -162,5 +163,22 @@ describe("AC7: canSubmitRequest allows only candidates", () => {
 
   it.each([referrer, otherReferrer])("referrer $id is FORBIDDEN", (user) => {
     expect(canSubmitRequest(user)).toEqual(FORBIDDEN);
+  });
+});
+
+describe("#28 AC5: canWithdrawRequest allows only the owning candidate", () => {
+  it("the owning candidate may withdraw", () => {
+    expect(canWithdrawRequest(candidate, request)).toEqual(ALLOWED);
+  });
+
+  it.each([
+    // The status machine lets the assigned referrer close an approved request, but that is
+    // not a withdrawal and must not be recorded as one.
+    ["the assigned referrer", referrer],
+    ["another candidate", otherCandidate],
+    ["another referrer", otherReferrer],
+    ["a referrer whose id is the owner's", { id: candidate.id, role: Role.REFERRER }],
+  ])("%s is FORBIDDEN", (_label, user) => {
+    expect(canWithdrawRequest(user, request)).toEqual(FORBIDDEN);
   });
 });
