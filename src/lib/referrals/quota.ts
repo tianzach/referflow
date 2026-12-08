@@ -77,7 +77,7 @@ export function canApprove(
  * Trim, collapse inner whitespace, lowercase: " Jane  STREET" matches "Jane Street" (AC4, AC5),
  * but "Stripe Inc" still isn't "Stripe".
  */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
