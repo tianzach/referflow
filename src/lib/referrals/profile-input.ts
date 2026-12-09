@@ -43,8 +43,9 @@ function companyLines(text: string): string[] {
   const companies: string[] = [];
   for (const line of text.split(/\r\n|\r|\n/)) {
     const company = line.trim().replace(/\s+/g, " ");
-    if (!company || seen.has(normalize(company))) continue;
-    seen.add(normalize(company));
+    const key = normalize(company);
+    if (!company || seen.has(key)) continue;
+    seen.add(key);
     companies.push(company);
   }
   return companies;
