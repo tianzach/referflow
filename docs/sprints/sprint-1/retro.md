@@ -28,7 +28,12 @@
 
 **Zheqi:**
 
-- _to fill in_
+- Plan mode before any code on #3 kept the quota guard small: four red → green pairs and two
+  refactors (10 TDD commits in PR #6), and the plan file records what changed against the plan.
+- Replaying the status machine's TDD history commit by commit gave my PR #5 review real evidence.
+  Each red failed for the expected reason, and both refactors kept the test count.
+- Checking my own PR on GitHub showed that the session-log renderer turned parts of both logs into
+  code blocks. The fix (`aaa3847`) went into the shared script, so both partners' logs render.
 
 ## What didn't go well
 
@@ -38,7 +43,10 @@
 
 **Zheqi:**
 
-- _to fill in_
+- All my work came in two days (1 commit on Nov 23, 16 on Nov 24), and I had no repo activity
+  from Nov 25 to Dec 6. That's why I have 17 of the 99 non-merge commits on `main`.
+- I posted no standups during the sprint.
+- I reviewed one PR (#5).
 
 ## Action items for Sprint 2
 
