@@ -2,7 +2,7 @@
 
 ## Facts (from git and GitHub, generated 2026-12-07)
 
-- **Shipped:** 9 PRs merged (#4, #5, #6, #7, #12, #13, #14, #15, #16) and 8 issues closed. Every PR
+- **Shipped:** 9 PRs merged (#4, #5, #6, #7, #12, #13, #14, #15, #16) and 7 issues closed (#1, #2, #3, #8, #9, #10, #11). Every PR
   was merged with a merge commit, so the `red → green → refactor` history survives.
 - **TDD:** 4 domain features built red-first: the status machine (#2), the quota and duplicate guard
   (#3), access policy (#9) and AI output validation (#10). 292 unit tests, 100% coverage on
