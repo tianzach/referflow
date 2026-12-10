@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { LogoMark } from "@/components/logo-mark";
 import { RequestStatus } from "@/generated/prisma/enums";
 
 type Step = { title: string; body: string };
@@ -71,6 +73,12 @@ export default function Home() {
                   Referrers
                 </a>
               </li>
+              {/* Too wide for the 375 px header; the hero has the same links on every screen. */}
+              <li className="hidden sm:block">
+                <Link className="hover:text-foreground" href="/sign-in">
+                  Sign in
+                </Link>
+              </li>
             </ul>
           </nav>
         </div>
@@ -108,6 +116,23 @@ export default function Home() {
               I give referrals
             </a>
           </div>
+          <p className="mt-4 text-zinc-600 dark:text-zinc-300">
+            Ready?{" "}
+            <Link
+              href="/sign-up"
+              className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              Create an account
+            </Link>{" "}
+            or{" "}
+            <Link
+              href="/sign-in"
+              className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              sign in
+            </Link>
+            .
+          </p>
 
           <ol
             aria-label="Request stages"
@@ -149,7 +174,11 @@ export default function Home() {
         <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-zinc-600 sm:px-6 dark:text-zinc-400">
           <p>
             <span className="font-semibold text-foreground">ReferFlow</span> is a course project.
-            Sign-in and request forms are on the way.
+            Just looking? Try it with a{" "}
+            <Link href="/sign-in" className="font-medium text-foreground underline">
+              demo account
+            </Link>
+            .
           </p>
         </div>
       </footer>
@@ -181,25 +210,5 @@ function StepList({ id, title, steps }: { id: string; title: string; steps: Step
         ))}
       </ol>
     </section>
-  );
-}
-
-function LogoMark() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-6 text-indigo-600 dark:text-indigo-400"
-    >
-      <circle cx="6" cy="6" r="3" fill="currentColor" />
-      <circle cx="18" cy="18" r="3" fill="currentColor" />
-      <path
-        d="M6 9v3a6 6 0 0 0 6 6h3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
