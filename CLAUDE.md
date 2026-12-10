@@ -22,7 +22,7 @@ Imported context (read these before planning a feature):
 | Framework  | Next.js 16 App Router, React 19, TypeScript (strict)             |
 | Styling    | Tailwind CSS 4 (via `@tailwindcss/turbopack` loader)             |
 | Data       | PostgreSQL 17 + Prisma 7 (`prisma-client` generator)             |
-| Auth       | Auth.js (NextAuth v5) with database sessions                     |
+| Auth       | Auth.js (NextAuth v5), email + password, JWT sessions            |
 | Validation | Zod 4 at every trust boundary (forms, route handlers, AI output) |
 | AI         | Claude Agent SDK — JD/resume matching, referral blurb, prep list |
 | Tests      | Vitest (unit + integration), Playwright (E2E), v8 coverage ≥ 70% |
@@ -77,6 +77,13 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
    `cacheComponents` is on, so data that depends on the session must be read inside a Suspense
    boundary or a dynamic component. Check `node_modules/next/dist/docs/` before using an API you
    remember from Next 13–15.
+7. **Auth (issue #26)**: Credentials provider with JWT sessions (Auth.js runs Credentials only
+   with JWTs; the `Account`/`Session` tables stay for a later OAuth provider). `src/proxy.ts` is
+   only the optimistic redirect from `routeAccess`: it decodes the cookie with `getToken()` and
+   never sets one (the Auth.js proxy wrapper re-issued it, so a late prefetch undid sign-out).
+   Server code reads the user with `getCurrentUser()` / `requireUser(role)` from
+   `src/server/session.ts`, not `auth()` directly: they await `connection()` first, which Cache
+   Components needs because Auth.js uses `crypto.getRandomValues()`.
 
 ## Coding conventions
 
@@ -126,11 +133,13 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 ## Security (OWASP Top 10 awareness)
 
 - A01 Broken Access Control → central policy functions in `src/lib/auth/`, tested per role.
-- A02 Cryptographic Failures → Auth.js handles sessions; secrets only in env vars.
+- A02 Cryptographic Failures → Auth.js encrypts the session JWT with `AUTH_SECRET`; passwords are
+  bcrypt (cost 12); secrets only in env vars.
 - A03 Injection → Prisma parameterized queries only; no `$queryRawUnsafe`.
 - A04 Insecure Design → quota/duplicate guards and status machine enforced server-side.
 - A05 Security Misconfiguration → no secrets in client bundles (`NEXT_PUBLIC_` only for public).
-- A07 Identification & Auth Failures → rate-limit sign-in; never log credentials or tokens.
+- A07 Identification & Auth Failures → one error for unknown email and wrong password; at most 5
+  failed sign-ins per email per 15 min (`SignInAttempt`); never log credentials or tokens.
 - A08 Software & Data Integrity → `npm audit` + Gitleaks in CI; lockfile committed.
 - A09 Logging & Monitoring → status changes are audited in `StatusChange`.
 - A10 SSRF → never fetch user-supplied URLs server-side without an allowlist.
