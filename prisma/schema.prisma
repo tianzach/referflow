@@ -175,3 +175,13 @@ model InterviewFeedback {
 
   @@index([requestId, round])
 }
+
+/// A failed sign-in, kept so the rate limit (src/lib/auth/rate-limit.ts, issue #26) holds across
+/// serverless instances. Only the normalized email and the time are stored, never the password.
+model SignInAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}

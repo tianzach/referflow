@@ -57,6 +57,25 @@ jobs:
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A throwaway database that lives only as long as this job (issue #26, AC8).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: referflow
+          POSTGRES_PASSWORD: referflow
+          POSTGRES_DB: referflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U referflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Not a secret: the service above is created and destroyed with the job.
+      DATABASE_URL: postgresql://referflow:referflow@localhost:5432/referflow?schema=public
+      AUTH_TRUST_HOST: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -64,6 +83,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Generate this run's AUTH_SECRET and DEMO_PASSWORD
+        run: |
+          auth_secret="$(openssl rand -base64 32)"
+          demo_password="$(openssl rand -base64 18)"
+          echo "::add-mask::$auth_secret"
+          echo "::add-mask::$demo_password"
+          {
+            echo "AUTH_SECRET=$auth_secret"
+            echo "DEMO_PASSWORD=$demo_password"
+          } >> "$GITHUB_ENV"
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
       - run: npx playwright install --with-deps chromium
       # playwright.config.ts builds the app and serves it with `next start` on port 3100.
       - run: npm run test:e2e

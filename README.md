@@ -26,11 +26,16 @@ Requires Node 24 (`.nvmrc`) and Docker.
 
 ```bash
 npm ci
-cp .env.example .env          # local Postgres credentials
+cp .env.example .env          # local Postgres, then set AUTH_SECRET and DEMO_PASSWORD
 docker compose up -d          # Postgres 17
 npm run db:migrate
+npm run db:seed               # demo candidate + demo referrer
 npm run dev                   # http://localhost:3000
 ```
+
+`npm run build` and the E2E tests need `DATABASE_URL`, `AUTH_SECRET` and `DEMO_PASSWORD` in the
+environment; a deployment also needs them in its Vercel project settings. The sign-in page has
+"Try as a candidate / referrer" buttons that sign in as the seeded demo accounts.
 
 | Command                                         | What it does                                      |
 | ----------------------------------------------- | ------------------------------------------------- |
