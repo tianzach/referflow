@@ -25,11 +25,11 @@ authenticate → Zod → policy → domain function → Prisma transaction → r
 | new | **Deploy:** Neon Postgres (prod + preview branch), Vercel project, GitHub secrets, first production URL                                                                    | Zichen | 20         |
 | new | **Candidate: new request.** Form + server action (Zod, duplicate-active guard, referrer must accept the company), picking a referrer by company                            | Zichen | Auth       |
 | new | **Candidate: my requests.** List with status, plus a detail page with the `StatusChange` timeline and `InterviewFeedback` (never `PrivateNote`)                            | Zichen | Auth       |
-| new | **Referrer: profile.** Companies, monthly quota and accepting-requests toggle (server action + Zod + policy)                                                               | Zheqi  | Auth       |
-| new | **Referrer: review queue.** Incoming requests for me only, filters by status, quota usage this month                                                                       | Zheqi  | Auth       |
-| new | **Referrer: pipeline actions.** Approve (quota guard), decline (reason required), referred / interviewing / offer / closed, each writing `StatusChange` in one transaction | Zheqi  | queue      |
-| new | **Referrer: notes and feedback.** `PrivateNote` (author-only) and `InterviewFeedback` (candidate-visible), with a policy test for each                                     | Zheqi  | queue      |
-| new | **Integration tests:** Postgres service container in CI, `tests/integration/` for the server actions (quota, duplicate, transitions, notes visibility)                     | Zheqi  | none       |
+| 33  | **Referrer: profile.** Companies, monthly quota and accepting-requests toggle (server action + Zod + policy)                                                               | Zheqi  | Auth       |
+| 34  | **Referrer: review queue.** Incoming requests for me only, filters by status, quota usage this month                                                                       | Zheqi  | Auth       |
+| 35  | **Referrer: pipeline actions.** Approve (quota guard), decline (reason required), referred / interviewing / offer / closed, each writing `StatusChange` in one transaction | Zheqi  | queue      |
+| 36  | **Referrer: notes and feedback.** `PrivateNote` (author-only) and `InterviewFeedback` (candidate-visible), with a policy test for each                                     | Zheqi  | queue      |
+| 37  | **Integration tests:** Postgres service container in CI, `tests/integration/` for the server actions (quota, duplicate, transitions, notes visibility)                     | Zheqi  | none       |
 | 17  | Feedback on a CLOSED request only if it was referred (TDD, small)                                                                                                          | Zheqi  | none       |
 | 18  | Rename one of the two `canSubmitRequest` exports (refactor, small)                                                                                                         | Zheqi  | none       |
 
