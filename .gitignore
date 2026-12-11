@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+# Stryker mutation testing: reports and sandbox copies of the project
+/reports/
+/.stryker-tmp/
 
 # next.js
 /.next/
@@ -53,3 +56,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# /review-pr packs each review here (context.md, diff.patch, review.md)
+/.review-pr/
