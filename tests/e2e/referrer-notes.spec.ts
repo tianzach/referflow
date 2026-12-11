@@ -82,10 +82,10 @@ test.describe("AC5: private notes and interview feedback", () => {
 
     const notes = page.getByRole("region", { name: "Private notes" });
     await expect(notes).toContainText("Only you can see these");
-    await notes.getByLabel("Note").fill(secret);
+    await notes.getByLabel("Note", { exact: true }).fill(secret);
     await notes.getByRole("button", { name: "Add note" }).click();
     await expect(notes.getByRole("list")).toContainText(secret);
-    await expect(notes.getByLabel("Note")).toHaveValue("");
+    await expect(notes.getByLabel("Note", { exact: true })).toHaveValue("");
 
     const feedback = page.getByRole("region", { name: "Interview feedback" });
     await expect(feedback).toContainText("once you've referred the candidate");
@@ -97,9 +97,9 @@ test.describe("AC5: private notes and interview feedback", () => {
     await moves.getByRole("button", { name: "Mark as referred" }).click();
     await expect(moves.getByRole("button")).toHaveText(["Mark as interviewing", "Close"]);
 
-    await feedback.getByLabel("Round").fill("1");
-    await feedback.getByLabel("Title").fill("Phone screen");
-    await feedback.getByLabel("Feedback").fill("Clear answers on system design.");
+    await feedback.getByLabel("Round", { exact: true }).fill("1");
+    await feedback.getByLabel("Title", { exact: true }).fill("Phone screen");
+    await feedback.getByLabel("Feedback", { exact: true }).fill("Clear answers on system design.");
     await feedback.getByRole("button", { name: "Add feedback" }).click();
     await expect(feedback.getByRole("list")).toContainText("Round 1: Phone screen");
 
