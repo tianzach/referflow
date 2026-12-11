@@ -6,10 +6,12 @@ import { DateText } from "@/components/date-text";
 import { SiteHeader } from "@/components/site-header";
 import { STATUS_LABELS, StatusBadge } from "@/components/status-badge";
 import { RequestStatus, Role } from "@/generated/prisma/enums";
+import { canWriteFeedback } from "@/lib/auth/policy";
 import { allowedTransitions } from "@/lib/referrals/status-machine";
 import { getRequestForReferrer, type ReferrerRequestRow } from "@/server/referrer-requests";
 import { requireUser } from "@/server/session";
 import { MoveRequest } from "./move-request";
+import { FeedbackForm, NoteForm } from "./notes-forms";
 
 export const metadata: Metadata = { title: "Referral request" };
 
@@ -54,6 +56,9 @@ async function RequestDetail({ params }: { params: Promise<{ id: string }> }) {
   if (!request) notFound();
   // AC1: only the moves the status machine gives this referrer get a button.
   const moves = allowedTransitions(request, user);
+  // #36 AC4: feedback only once the request has been referred; the next round is suggested.
+  const canAddFeedback = canWriteFeedback(user, request).ok;
+  const nextRound = Math.min(20, (request.feedback.at(-1)?.round ?? 0) + 1);
 
   return (
     <article className="mt-4">
@@ -84,6 +89,62 @@ async function RequestDetail({ params }: { params: Promise<{ id: string }> }) {
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
             This request is finished, so there is nothing more to move.
           </p>
+        )}
+      </section>
+
+      <section aria-labelledby="feedback-heading" className="mt-8">
+        <h2 id="feedback-heading" className="text-lg font-semibold">
+          Interview feedback
+        </h2>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+          The candidate sees this on their request page.
+        </p>
+        {canAddFeedback ? (
+          <FeedbackForm requestId={request.id} nextRound={nextRound} />
+        ) : (
+          <p className="mt-3 text-sm">
+            You can add feedback once you&apos;ve referred the candidate.
+          </p>
+        )}
+        {request.feedback.length > 0 && (
+          <ul aria-label="Feedback so far" className="mt-4 space-y-3">
+            {request.feedback.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+              >
+                <p className="font-medium">
+                  Round {item.round}: {item.title}
+                </p>
+                <p className="mt-2 text-sm whitespace-pre-wrap">{item.body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="notes-heading" className="mt-8">
+        <h2 id="notes-heading" className="text-lg font-semibold">
+          Private notes
+        </h2>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+          Only you can see these. The candidate never does.
+        </p>
+        <NoteForm requestId={request.id} />
+        {request.privateNotes.length > 0 && (
+          <ul aria-label="Your notes" className="mt-4 space-y-3">
+            {request.privateNotes.map((note) => (
+              <li
+                key={note.id}
+                className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                  <DateText date={note.createdAt} withTime />
+                </p>
+                <p className="mt-1 text-sm whitespace-pre-wrap">{note.body}</p>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
