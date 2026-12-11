@@ -8,6 +8,8 @@ import {
   type ProfileFieldErrors,
   type ReferrerProfileForm,
 } from "@/lib/referrals/profile-input";
+import { parseMoveInput } from "@/lib/referrals/referrer-move";
+import { moveRequest, type MoveOutcome } from "@/server/move-request";
 import { saveOwnProfile } from "@/server/referrer-profile";
 import { requireUser } from "@/server/session";
 
@@ -57,4 +59,44 @@ export async function saveProfileAction(
       acceptingRequests,
     },
   };
+}
+
+/** A refused move: a message for the reason field, or one for the whole form. */
+export type MoveFormState = { reasonError?: string; formError?: string } | undefined;
+
+const MOVE_ERRORS: Record<Extract<MoveOutcome, { ok: false }>["error"], string> = {
+  NOT_FOUND: "This request can't be found.",
+  NOT_ALLOWED: "That step isn't available for this request any more.",
+  REASON_REQUIRED: "Tell the candidate why you're declining.",
+  QUOTA_EXCEEDED:
+    "You've used this month's quota. Close an approved request or wait until next month to approve another.",
+  CHANGED: "This request changed while you were looking at it. Here is where it stands now.",
+};
+
+/**
+ * Move a request one step (#35): authenticate → validate (Zod) → moveRequest, which checks the
+ * policy, the status machine and the quota inside one transaction → refresh the page. A refused
+ * move leaves everything as it was and says why.
+ */
+export async function moveRequestAction(
+  _previous: MoveFormState,
+  form: FormData,
+): Promise<MoveFormState> {
+  const user = await requireUser(Role.REFERRER);
+  const parsed = parseMoveInput({
+    requestId: text(form.get("requestId")),
+    to: text(form.get("to")),
+    reason: text(form.get("reason")),
+  });
+  if (!parsed.ok) {
+    const { reason, requestId, to } = parsed.error.fieldErrors;
+    return reason ? { reasonError: reason } : { formError: requestId ?? to };
+  }
+
+  const { requestId, to, reason } = parsed.value;
+  const outcome = await moveRequest(user, requestId, to, reason);
+  refresh();
+  if (outcome.ok) return undefined;
+  if (outcome.error === "REASON_REQUIRED") return { reasonError: MOVE_ERRORS.REASON_REQUIRED };
+  return { formError: MOVE_ERRORS[outcome.error] };
 }
