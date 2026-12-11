@@ -82,6 +82,9 @@ describe("AC2: approving holds the monthly quota when approvals arrive together"
       racing.push(await submit(candidate, referrer.id, `Racing ${index}`));
     }
 
+    // Open the pool's connections first. Otherwise the first approval commits on the one warm
+    // connection while the others are still connecting, and the approvals never overlap.
+    await Promise.all(racing.map(() => db.$queryRaw`SELECT 1 AS warm FROM pg_sleep(0.05)`));
     const results = await Promise.all(racing.map((id) => moveRequest(referrer, id, APPROVED)));
 
     expect(results.filter((result) => result.ok)).toHaveLength(1);
