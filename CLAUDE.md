@@ -37,6 +37,7 @@ npm run lint             # ESLint flat config (+ eslint-config-prettier)
 npm run format:check     # Prettier check; `npm run format` writes
 npm run typecheck        # next typegen && tsc --noEmit
 npm test                 # Vitest, single run
+npm run test:mutation    # Stryker on src/lib/**, fails below a 95% mutation score (~15 s)
 npx vitest run src/lib/referrals/status-machine.test.ts   # one file
 npx vitest run -t "rejects a skipped stage"               # by test name
 npm run test:coverage    # fails below 70% on src/lib/**
@@ -108,6 +109,10 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 - Unit tests sit next to the code (`foo.ts` + `foo.test.ts`). DB-backed integration tests go in
   `tests/integration/`, Playwright specs in `tests/e2e/`.
 - Coverage gate: 70% statements/branches/functions/lines on `src/lib/**`.
+- Mutation gate: `npm run test:mutation` (Stryker) must stay at or above 95% on `src/lib/**`.
+  The report is in `reports/mutation/index.html`. A surviving mutant means no test notices that
+  change. Kill it with a sharper test, or, if no test could ever tell it apart, mark it with
+  `// Stryker disable next-line <mutator>: equivalent. <why>`. Run it after changing `src/lib`.
 - Do not weaken or delete a failing test to get green; fix the code or ask.
 
 ## Git workflow

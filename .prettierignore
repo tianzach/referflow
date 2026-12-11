@@ -1,6 +1,8 @@
 node_modules
 .next
 coverage
+.stryker-tmp
+reports
 src/generated
 package-lock.json
 docs/session-logs

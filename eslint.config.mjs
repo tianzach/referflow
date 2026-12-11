@@ -25,6 +25,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "src/generated/**",
     "coverage/**",
+    // Stryker (#30): sandbox copies of the project, left behind when a run fails, and its reports.
+    ".stryker-tmp/**",
+    "reports/**",
   ]),
 ]);
 

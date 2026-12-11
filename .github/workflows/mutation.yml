@@ -1,0 +1,42 @@
+name: Mutation testing
+
+# Stryker on src/lib (#30): fails when the mutation score drops below the `break` threshold in
+# stryker.config.mjs. A separate workflow, and not a required check, so a slow run never blocks a
+# merge. The HTML report is uploaded as the `mutation-report` artifact.
+on:
+  pull_request:
+    paths:
+      - "src/lib/**"
+      - "stryker.config.mjs"
+      - "vitest.config.ts"
+      - "package-lock.json"
+      - ".github/workflows/mutation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stryker:
+    name: Mutation testing (Stryker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:mutation
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          retention-days: 14
+          if-no-files-found: ignore

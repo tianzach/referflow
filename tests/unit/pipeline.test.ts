@@ -158,7 +158,7 @@ describe("Security: secrets reach only the steps that use them", () => {
   });
 
   it("pins every action in every workflow to a full commit SHA, with its version as a comment", () => {
-    for (const file of ["ci.yml", "codeql.yml", "ai-review.yml"]) {
+    for (const file of ["ci.yml", "codeql.yml", "ai-review.yml", "mutation.yml"]) {
       const text = readFileSync(path.join(ROOT, ".github/workflows", file), "utf8");
       const uses = text.match(/^\s+(?:- )?uses: .+$/gm) ?? [];
       expect(uses.length, file).toBeGreaterThan(0);
