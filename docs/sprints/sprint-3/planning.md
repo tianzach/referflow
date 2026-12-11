@@ -22,7 +22,7 @@ Approved PRs, merged first on Dec 11 in this order (from the reviews' merge note
    folding).
 4. Branch protection: also require `Secrets scan (Gitleaks)`, `Dependency audit (npm audit)`,
    `SAST (CodeQL)` and `CodeQL` (Zheqi's #22 follow-up 2).
-5. Retarget #39 to `main`. Zheqi's stack (#39 ← #40 ← #41) then merges in order, each after
+5. Retarget #39 to `main`. Zheqi's stack (#39 ← #40 ← #41 ← #43) then merges in order, each after
    Zichen's review.
 
 ## Backlog
@@ -34,7 +34,7 @@ Every feature issue follows the [Definition of Done](../../process/definition-of
 | 33  | Referrer profile ([PR #39](https://github.com/tianzach/referflow/pull/39))                       | Zheqi  | #29        |
 | 34  | Referrer review queue and request page ([PR #40](https://github.com/tianzach/referflow/pull/40)) | Zheqi  | 33         |
 | 35  | Referrer pipeline actions ([PR #41](https://github.com/tianzach/referflow/pull/41))              | Zheqi  | 34         |
-| 36  | Private notes and interview feedback                                                             | Zheqi  | 34         |
+| 36  | Private notes and interview feedback ([PR #43](https://github.com/tianzach/referflow/pull/43))   | Zheqi  | 34         |
 | 37  | Integration tests for the referrer server actions (with each PR above)                           | Zheqi  | 33–36      |
 | 17  | Feedback on a CLOSED request only if it was referred (small, TDD)                                | Zheqi  | 36         |
 | 18  | Rename one of the two `canSubmitRequest` exports (small refactor)                                | Zheqi  | none       |
