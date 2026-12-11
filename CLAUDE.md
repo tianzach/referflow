@@ -41,6 +41,7 @@ npm run test:mutation    # Stryker on src/lib/**, fails below a 95% mutation sco
 npx vitest run src/lib/referrals/status-machine.test.ts   # one file
 npx vitest run -t "rejects a skipped stage"               # by test name
 npm run test:coverage    # fails below 70% on src/lib/**
+npm run test:integration # DB-backed tests in tests/integration (needs DATABASE_URL, migrated)
 docker compose up -d     # local Postgres (creds in .env.example)
 npm run db:migrate       # prisma migrate dev + generate (needs DATABASE_URL)
 npm run db:generate      # regenerate Prisma Client
@@ -118,6 +119,7 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 
 - Branch per GitHub issue: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>`.
 - Conventional Commits; reference the issue (`(#12)`) in the subject or body.
+- Merge PRs with a merge commit, never squash, so the red → green history survives on `main`.
 - PRs include the AI-disclosure block from `.github/pull_request_template.md`.
 - Never commit `.env*` (except `.env.example`), generated Prisma client, or coverage output.
 

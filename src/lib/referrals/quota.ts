@@ -78,7 +78,7 @@ export function canApprove(
  * but "Stripe Inc" still isn't "Stripe". Case is folded upper then lower, so "STRASSE" matches
  * "Straße" and "IŞIK" matches "Işık", which lowercasing alone misses.
  */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.trim().replace(/\s+/g, " ").toUpperCase().toLowerCase();
 }
 
