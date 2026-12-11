@@ -48,8 +48,9 @@ environment; a deployment also needs them in its Vercel project settings. The si
 Every PR and every push to `main` runs [`ci.yml`](.github/workflows/ci.yml) and
 [`codeql.yml`](.github/workflows/codeql.yml). Each PR also gets one AI review from
 [`ai-review.yml`](.github/workflows/ai-review.yml). The production job runs only on `main`,
-after quality, tests, E2E, audit and Gitleaks. CodeQL and the AI review gate merges through
-branch protection rather than through `needs`. Vercel's own Git auto-deploys are off
+after quality, tests, E2E, audit and Gitleaks. CodeQL gates merges through branch protection
+rather than through `needs`; the AI review is advisory (see step 4 of the deploy setup). Vercel's
+own Git auto-deploys are off
 ([`vercel.json`](vercel.json)), so CI is the only path to production.
 
 ```mermaid
@@ -102,8 +103,10 @@ summary before trusting a green tick.
 
 Secrets are only passed to the steps that use them, never to `npm ci`, and the AI-review model
 holds no GitHub write tool: it writes `ai-review.md`, and a workflow step posts it (one comment
-per PR, updated on a rerun). That comment is model output posted as-is, so a prompt injection
-in a diff could at worst make it say something misleading. It can't approve, merge or push.
+per PR, updated on a rerun). The model runs in the default permission mode with only user-level
+settings, so its `--allowedTools` list is the whole boundary: no auto-mode approvals and none of
+the repo's own allow rules. That comment is model output posted as-is, so a prompt injection in
+a diff could at worst make it say something misleading. It can't approve, merge or push.
 
 ### One-time deploy setup
 
@@ -149,7 +152,11 @@ in a diff could at worst make it say something misleading. It can't approve, mer
    Separate tokens would need a second Vercel team, which a two-person course project doesn't
    justify.
 
-4. **Branch protection.** Protect `main` and require every check above by its job name.
+4. **Branch protection.** Protect `main` with one approval and require these checks: `Lint,
+format & typecheck`, `Unit tests & coverage`, `E2E (Playwright)`, `Dependency audit (npm
+audit)`, `Secrets scan (Gitleaks)`, `SAST (CodeQL)` and `CodeQL` (the code-scanning result).
+   The AI review stays advisory: it runs only when a PR is opened, reopened or marked ready, so a
+   later push has no AI-review check, and a required one would never report.
 
 ## Claude Code setup in this repo
 

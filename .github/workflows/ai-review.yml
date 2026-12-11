@@ -3,7 +3,9 @@ name: AI review
 # Stage 7 (issue #20): Claude reviews each PR once with C.L.E.A.R., when it is opened, reopened or
 # marked ready for review. Claude only writes the review to a file; the next step posts it. So the
 # model holds no GitHub write tool (a prompt injection in the diff can't post or approve), and the
-# project's `ask` rule on `gh pr comment` never comes into play.
+# project's `ask` rule on `gh pr comment` never comes into play. `--permission-mode default` and
+# `--setting-sources user` make `--allowedTools` the whole boundary: without them the action runs
+# in auto mode, which can approve other calls, and loads the repo's own `.claude/settings.json`.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review]
@@ -42,7 +44,8 @@ jobs:
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         if: steps.gate.outputs.ready == 'true'
         env:
-          # The project's Stop hook runs typecheck + tests; here that is the CI jobs' work.
+          # `--setting-sources user` already leaves out the project's hooks. This stays as a second
+          # guard: the Stop hook runs typecheck + tests, which here are the CI jobs' work.
           REFERFLOW_SKIP_STOP_CHECKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -69,6 +72,8 @@ jobs:
             (is the PR template's block filled in), and a one-line suggested verdict.
             Cite file:line for every finding and only report what you can point to in the diff.
           claude_args: |
+            --permission-mode default
+            --setting-sources user
             --allowedTools "Read,Grep,Glob,Write,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*)"
       # One AI review per PR: a rerun (reopened, or draft → ready again) replaces the bot's earlier
       # comment, found by its marker, instead of adding another.
