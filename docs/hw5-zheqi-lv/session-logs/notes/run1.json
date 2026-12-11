@@ -1,0 +1,9 @@
+{
+  "1": "The GitHub MCP tools load on demand, so the first call fetches their schemas with `ToolSearch`.",
+  "2": "⚠️ **v1 problem 1:** one chained command (`cd … && git … && ls docs/standups/ …`). Part of it isn't allowlisted, so the whole command is denied. v1 never said to run one command per call. (The run retries it in #4 without the `ls`.)",
+  "3": "🔌 **MCP:** `get_me` returns my login (`Lildonk`), so the skill doesn't hard-code who I am.",
+  "5": "⚠️ **v1 problem 2:** the dates are used as **UTC** days (`2026-11-23T00:00:00Z` → `2026-11-24T23:59:59Z`). My work ran from 23:11 PST on Nov 23 to 03:16 PST on Nov 24, and the run later reports \"nothing on Nov 23\".",
+  "8": "⚠️ **v1 problem 3:** a plain-language search (\"issues involving Lildonk\") returns 0. v1 didn't say to use qualifier syntax, so issues #2 and #3 are never found this way. #12 finds #3 only by guessing its title.",
+  "16": "⚠️ **v1 problem 4:** `list_issues` isn't in the skill's `allowed-tools`, so it's denied. That's the second permission denial.",
+  "18": "⚠️ **v1 problems 5–7:** the file is named `2026-11-24.md`, though v1 said to use today's date. The run broke its own rule to avoid a later overwrite, and the header still says 2026-12-07. **Next** lists today's state (\"commit the /standup skill\") in a Nov 24 standup. **Done** has 14 commit links in nested bullets, although v1 asked for one line per piece of work."
+}
