@@ -24,7 +24,13 @@
 
 **Zichen:**
 
-- _to fill in_
+- `/tdd-issue` went from v1 to v2 on real issues (#9, #10). A checkpoint after the red commit cut
+  the permission denials from 7 to 0, and every domain feature kept its red → green → refactor
+  history, because we merge with merge commits.
+- Keeping the domain pure in `src/lib/` made 100% coverage cheap, and later layers reuse the same
+  rules: the policy functions and the status machine share `partyOf`.
+- Playwright MCP let Claude look at the landing page in a real browser before it wrote the E2E
+  spec, so the first spec passed against what was actually rendered.
 
 **Zheqi:**
 
@@ -39,7 +45,12 @@
 
 **Zichen:**
 
-- _to fill in_
+- I did most of the sprint myself (82 of the 99 non-merge commits) instead of splitting whole
+  feature areas at the start, and we reviewed one PR each.
+- Toolchain traps cost several rounds: the npm mirror kept dropping rolldown's native bindings from
+  the lockfile, and Prisma 7's `migrate dev` no longer runs `generate`. Both are now in `CLAUDE.md`.
+- We ended with no standups in the repo and no running app beyond the landing page. The plan lived
+  in chat, not in issues.
 
 **Zheqi:**
 
