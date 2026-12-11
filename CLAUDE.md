@@ -114,6 +114,7 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 
 - Branch per GitHub issue: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>`.
 - Conventional Commits; reference the issue (`(#12)`) in the subject or body.
+- Merge PRs with a merge commit, never squash, so the red → green history survives on `main`.
 - PRs include the AI-disclosure block from `.github/pull_request_template.md`.
 - Never commit `.env*` (except `.env.example`), generated Prisma client, or coverage output.
 
