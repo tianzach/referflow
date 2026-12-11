@@ -1,0 +1,8 @@
+{
+  "omit_results": [14, 20],
+  "6": "✅ **Default period:** the newest standup is `2026-11-24.md` (written by run 2), so this one starts on 2026-11-25.",
+  "8": "🔌 **MCP:** commits, PRs, reviews and issues for the period, each filtered to my login. All four are empty, which is correct: I had nothing on GitHub between Nov 25 and Dec 7.",
+  "14": "🔍 **v3 candidate:** to double-check the empty result, the run lists *all* commits since Nov 25 (and later, in #20, all issues). It reports none of them, but a standup never needs other people's data. Both results are left out of this log.",
+  "15": "✅ **Local work counts** because the period includes today: the untracked skill and HW5 folders.",
+  "24": "✅ **Only my own work:** nothing from anyone else's activity in this period appears, and **Next** marks its one item as `(suggested)`."
+}

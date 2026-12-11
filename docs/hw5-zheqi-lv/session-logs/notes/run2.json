@@ -1,0 +1,8 @@
+{
+  "2": "✅ **v2 change 1:** one command per call. This run has **0 permission denials** (v1: 2).",
+  "4": "✅ **v2 change 3:** the timezone comes first (PST, −0800).",
+  "6": "✅ **v2 change 3:** local days become UTC bounds, `2026-11-23T08:00:00Z` → `2026-11-25T07:59:59Z`.",
+  "9": "✅ **v2 change 2:** issue search uses qualifier syntax (`is:issue author:Lildonk created:…`). 0 results is correct: I opened no issues.",
+  "13": "My review is read only for its state and link. Review bodies are left out of the standup, and out of this log.",
+  "17": "✅ **v2 changes 4–6:** named after the period end, the header says *catch-up*, and **Next** is a placeholder instead of an invented plan (no way to ask in a headless run). Done has 2 bullets instead of 2 plus 10 sub-bullets."
+}
