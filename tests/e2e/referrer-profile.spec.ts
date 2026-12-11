@@ -33,7 +33,7 @@ test.describe("AC5: a referrer sets companies and quota", () => {
   }) => {
     await signUp(page, "referrer", "Robin Referrer");
     await expect(
-      page.getByText("Candidates can't find you until you add a company."),
+      page.getByText("Candidates can’t find you until you add a company."),
     ).toBeVisible();
     await page.getByRole("link", { name: "Set your companies and quota" }).click();
     await expect(page).toHaveURL("/referrer/profile");
@@ -55,7 +55,7 @@ test.describe("AC5: a referrer sets companies and quota", () => {
     await expect(page.getByText("0 of 2 used this month. 2 left.")).toBeVisible();
 
     await page.goto("/referrer");
-    await expect(page.getByText("Candidates can't find you until you add a company.")).toHaveCount(
+    await expect(page.getByText("Candidates can’t find you until you add a company.")).toHaveCount(
       0,
     );
   });
