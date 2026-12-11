@@ -1,4 +1,4 @@
-import { canReviewRequest, type SessionUser } from "@/lib/auth/policy";
+import { canReadPrivateNote, canReviewRequest, type SessionUser } from "@/lib/auth/policy";
 import { db } from "@/lib/db";
 import type { QueueRequestRow } from "@/lib/referrals/referrer-queue";
 
@@ -49,10 +49,23 @@ export async function getRequestForReferrer(user: SessionUser, id: string) {
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true, from: true, to: true, actorId: true, reason: true, createdAt: true },
       },
+      // #36: the referrer's own private notes (newest first) and the feedback they've written.
+      privateNotes: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { id: true, authorId: true, body: true, createdAt: true },
+      },
+      feedback: {
+        orderBy: [{ round: "asc" }, { createdAt: "asc" }],
+        select: { id: true, round: true, title: true, body: true, createdAt: true },
+      },
     },
   });
   if (!row || !canReviewRequest(user, row).ok) return null;
-  return row;
+  // A private note is for its author only (canReadPrivateNote), even on the referrer's own page.
+  return {
+    ...row,
+    privateNotes: row.privateNotes.filter((note) => canReadPrivateNote(user, note).ok),
+  };
 }
 
 export type ReferrerRequestRow = NonNullable<Awaited<ReturnType<typeof getRequestForReferrer>>>;
