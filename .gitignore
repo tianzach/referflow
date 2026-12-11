@@ -56,3 +56,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# /review-pr packs each review here (context.md, diff.patch, review.md)
+/.review-pr/
