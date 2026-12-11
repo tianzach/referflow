@@ -24,22 +24,24 @@
 
 **Zichen:**
 
-- _to fill in_
-
-**Zheqi:**
-
-- Plan mode before any code on #3 kept the quota guard small: four red → green pairs and two
-  refactors (10 TDD commits in PR #6), and the plan file records what changed against the plan.
-- Replaying the status machine's TDD history commit by commit gave my PR #5 review real evidence.
-  Each red failed for the expected reason, and both refactors kept the test count.
-- Checking my own PR on GitHub showed that the session-log renderer turned parts of both logs into
-  code blocks. The fix (`aaa3847`) went into the shared script, so both partners' logs render.
+- `/tdd-issue` went from v1 to v2 on real issues (#9, #10). v1's run hit 7 permission denials;
+  v2 settles the behaviour questions at a checkpoint before any test, and had none after it. Every
+  domain feature kept its red → green → refactor history, because we merge with merge commits.
+- Keeping the domain pure in `src/lib/` made 100% coverage cheap, and later layers reuse the same
+  rules: the policy functions and the status machine share `partyOf`.
+- Playwright MCP gave Claude eyes on the running app. On #11 it caught text still rendering in
+  Arial although the JSX said `font-sans`, which no type check or unit test could see.
 
 ## What didn't go well
 
 **Zichen:**
 
-- _to fill in_
+- I did most of the sprint myself (82 of the 99 non-merge commits) instead of splitting whole
+  feature areas at the start, and we reviewed one PR each.
+- Toolchain traps cost several rounds: the npm mirror kept dropping rolldown's native bindings from
+  the lockfile, and Prisma 7's `migrate dev` no longer runs `generate`. Both are now in `CLAUDE.md`.
+- We ended with no standups in the repo and no running app beyond the landing page. The plan lived
+  in chat, not in issues.
 
 **Zheqi:**
 
