@@ -92,3 +92,12 @@ export function canSubmitRequest(user: SessionUser): PolicyResult {
 export function canWithdrawRequest(user: SessionUser, request: RequestParties): PolicyResult {
   return allowIf(partyOf(request, user) === "owner");
 }
+
+/**
+ * Only the referrer a request is addressed to reviews it in their queue (#34 AC4). Stricter than
+ * canViewRequest: the owner sees the request on their own page, never the referrer's, which shows
+ * the candidate's email and the referrer's private notes.
+ */
+export function canReviewRequest(user: SessionUser, request: RequestParties): PolicyResult {
+  return allowIf(isAssignedReferrer(user, request));
+}
