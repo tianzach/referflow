@@ -42,6 +42,8 @@ assigned-referrer rule the status machine uses. Domain code never imports from `
 - **ReferralRequest** — candidate → referrer for one `company` + `roleTitle`, with `jobDescription`,
   `jobUrl`, `resumeUrl`, optional `candidateNote`, and the current `status`.
 - **StatusChange** — append-only audit row for every transition (`from`, `to`, `actorId`, `reason`).
+  The candidate's request page shows every `reason`, so referrer forms that ask for one (decline,
+  close) must say it is visible to the candidate. Private thoughts belong in `PrivateNote`.
 - **PrivateNote** — referrer-only note on a request. Never returned to a candidate.
 - **InterviewFeedback** — referrer-written, candidate-visible feedback per interview round.
 

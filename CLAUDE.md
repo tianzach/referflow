@@ -40,6 +40,7 @@ npm test                 # Vitest, single run
 npx vitest run src/lib/referrals/status-machine.test.ts   # one file
 npx vitest run -t "rejects a skipped stage"               # by test name
 npm run test:coverage    # fails below 70% on src/lib/**
+npm run test:integration # DB-backed tests in tests/integration (needs DATABASE_URL, migrated)
 docker compose up -d     # local Postgres (creds in .env.example)
 npm run db:migrate       # prisma migrate dev + generate (needs DATABASE_URL)
 npm run db:generate      # regenerate Prisma Client
