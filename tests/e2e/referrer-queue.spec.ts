@@ -79,7 +79,9 @@ test.describe("AC5: the referrer works the queue", () => {
 
     await expect(page).toHaveURL(`/referrer/requests/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(roleTitle);
-    await expect(page.getByText(candidateName)).toBeVisible();
+    // Cache Components keeps the queue page mounted but hidden after a client navigation, and
+    // getByText would match its row too; getByRole only finds the visible main.
+    await expect(page.getByRole("main").getByText(candidateName)).toBeVisible();
     const posting = page.getByRole("link", { name: "https://stripe.com/jobs/123" });
     await expect(posting).toHaveAttribute("target", "_blank");
     await expect(posting).toHaveAttribute("rel", /noopener/);
