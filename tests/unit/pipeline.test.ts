@@ -146,6 +146,17 @@ describe("Security: secrets reach only the steps that use them", () => {
     expect(allowed).not.toMatch(/gh pr (comment|review)|gh api|inline_comment|Edit|MultiEdit/);
   });
 
+  // The pinned action starts the CLI in auto mode unless claude_args names a mode, and auto mode
+  // can approve calls outside --allowedTools. The project's settings allow `npx vitest` and
+  // `npx prettier`, which would let the model run a file it wrote. Both flags are needed for the
+  // allow list to be the whole boundary.
+  it("makes --allowedTools the AI reviewer's whole boundary: default mode, user settings only", () => {
+    const args = /claude_args: \|\n((?: {12}.+\n)+)/.exec(jobs("ai-review.yml")["ai-review"])?.[1];
+    expect(args).toMatch(/--permission-mode default(\s|$)/);
+    expect(args).toMatch(/--setting-sources user(\s|$)/);
+    expect(args).not.toMatch(/--permission-mode (?!default)/);
+  });
+
   it("pins every action in every workflow to a full commit SHA, with its version as a comment", () => {
     for (const file of ["ci.yml", "codeql.yml", "ai-review.yml"]) {
       const text = readFileSync(path.join(ROOT, ".github/workflows", file), "utf8");
