@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RequestStatus, Role } from "@/generated/prisma/enums";
 import {
   canEditReferrerProfile,
+  canUseAssistant,
   canReadFeedback,
   canReadPrivateNote,
   canSubmitRequest,
@@ -180,5 +181,15 @@ describe("#28 AC5: canWithdrawRequest allows only the owning candidate", () => {
     ["a referrer whose id is the owner's", { id: candidate.id, role: Role.REFERRER }],
   ])("%s is FORBIDDEN", (_label, user) => {
     expect(canWithdrawRequest(user, request)).toEqual(FORBIDDEN);
+  });
+});
+
+describe("#50 AC7: canUseAssistant allows only candidates", () => {
+  it.each([candidate, otherCandidate])("candidate $id may run the assistant", (user) => {
+    expect(canUseAssistant(user)).toEqual(ALLOWED);
+  });
+
+  it.each([referrer, otherReferrer])("referrer $id is FORBIDDEN", (user) => {
+    expect(canUseAssistant(user)).toEqual(FORBIDDEN);
   });
 });
