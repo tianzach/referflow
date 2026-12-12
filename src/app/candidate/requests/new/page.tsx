@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { Role } from "@/generated/prisma/enums";
+import { assistantMode } from "@/lib/assistant/mode";
 import { listOpenReferrers } from "@/server/candidate-requests";
 import { requireUser } from "@/server/session";
 import { NewRequestForm } from "./new-request-form";
@@ -43,5 +44,7 @@ async function NewRequest() {
       </p>
     );
   }
-  return <NewRequestForm referrers={referrers} />;
+  // Read per request on the server: the client only learns whether the assistant is on.
+  const assistantOn = assistantMode(process.env) !== "off";
+  return <NewRequestForm referrers={referrers} assistantOn={assistantOn} />;
 }

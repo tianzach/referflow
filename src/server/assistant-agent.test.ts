@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import { ASSISTANT_OUTPUT_JSON_SCHEMA } from "@/lib/assistant/prompt";
 import { ASSISTANT_MODEL, runAssistantAgent } from "./assistant-agent";
 
@@ -18,7 +18,7 @@ const ANALYSIS = {
 };
 
 /** A fake `query()` that yields the given messages, the way the SDK streams them. */
-function yields(...messages: Partial<SDKMessage>[]) {
+function yields(...messages: unknown[]) {
   return async function* () {
     for (const message of messages) yield message;
   };

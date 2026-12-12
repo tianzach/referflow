@@ -3,6 +3,12 @@ export type RateLimit = { maxFailures: number; windowMs: number };
 /** AC3: at most 5 failed sign-ins per email in any 15-minute window (OWASP A07). */
 export const SIGN_IN_LIMIT: RateLimit = { maxFailures: 5, windowMs: 15 * 60_000 };
 
+/**
+ * #50 AC4: at most 5 AI assistant runs per candidate in any hour. Every run costs model tokens,
+ * failed ones included, so `checkSignInRate` counts all of them against this limit.
+ */
+export const ASSISTANT_RUN_LIMIT: RateLimit = { maxFailures: 5, windowMs: 60 * 60_000 };
+
 export type RateCheck = { ok: true } | { ok: false; error: "RATE_LIMITED"; retryAt: Date };
 
 /**
