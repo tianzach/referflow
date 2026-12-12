@@ -1,6 +1,8 @@
 import { Role } from "@/generated/prisma/enums";
+import type { SessionUser } from "@/lib/auth/policy";
 import { db } from "@/lib/db";
 import type { CandidateRequestRow } from "@/lib/referrals/candidate-view";
+import { canReach } from "@/lib/referrals/sandbox";
 
 /**
  * Candidate-side reads (#28). Every query selects an explicit field list, and none of them
@@ -59,21 +61,35 @@ export type OpenReferrer = {
   companies: string[];
 };
 
-/** Referrers a candidate can send a request to: accepting, with at least one company (AC1). */
-export async function listOpenReferrers(): Promise<OpenReferrer[]> {
-  const profiles = await db.referrerProfile.findMany({
-    where: {
-      acceptingRequests: true,
-      companies: { isEmpty: false },
-      user: { role: Role.REFERRER },
-    },
-    select: { userId: true, headline: true, companies: true, user: { select: { name: true } } },
-    orderBy: { user: { name: "asc" } },
-  });
-  return profiles.map((profile) => ({
-    id: profile.userId,
-    name: profile.user.name ?? "Unnamed referrer",
-    headline: profile.headline,
-    companies: [...profile.companies].sort((a, b) => a.localeCompare(b)),
-  }));
+/**
+ * Referrers a candidate can send a request to: accepting, with at least one company (#28 AC1),
+ * and in the candidate's own group, test or real (#48 AC2). Emails are read here to apply that
+ * rule and never leave the server.
+ */
+export async function listOpenReferrers(candidate: SessionUser): Promise<OpenReferrer[]> {
+  const [{ email }, profiles] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: candidate.id }, select: { email: true } }),
+    db.referrerProfile.findMany({
+      where: {
+        acceptingRequests: true,
+        companies: { isEmpty: false },
+        user: { role: Role.REFERRER },
+      },
+      select: {
+        userId: true,
+        headline: true,
+        companies: true,
+        user: { select: { name: true, email: true } },
+      },
+      orderBy: { user: { name: "asc" } },
+    }),
+  ]);
+  return profiles
+    .filter((profile) => canReach(email, profile.user.email))
+    .map((profile) => ({
+      id: profile.userId,
+      name: profile.user.name ?? "Unnamed referrer",
+      headline: profile.headline,
+      companies: [...profile.companies].sort((a, b) => a.localeCompare(b)),
+    }));
 }

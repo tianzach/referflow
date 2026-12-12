@@ -34,8 +34,8 @@ export default function NewRequestPage() {
 }
 
 async function NewRequest() {
-  await requireUser(Role.CANDIDATE);
-  const referrers = await listOpenReferrers();
+  const candidate = await requireUser(Role.CANDIDATE);
+  const referrers = await listOpenReferrers(candidate);
   if (referrers.length === 0) {
     return (
       <p className="mt-8 rounded-xl border border-dashed border-zinc-300 p-6 dark:border-zinc-700">

@@ -2,6 +2,7 @@ import { Role } from "@/generated/prisma/enums";
 import type { SessionUser } from "@/lib/auth/policy";
 import { db } from "@/lib/db";
 import type { NewReferralRequestInput } from "@/lib/referrals/request-input";
+import { canReach } from "@/lib/referrals/sandbox";
 import { planNewRequest, type PlanError } from "@/lib/referrals/submit";
 
 export type SubmitOutcome = { ok: true; id: string } | { ok: false; error: PlanError };
@@ -21,10 +22,22 @@ export function submitRequest(
 ): Promise<SubmitOutcome> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${candidate.id}), hashtext(${input.referrerId}))`;
-    const profile = await tx.referrerProfile.findFirst({
-      where: { userId: input.referrerId, user: { role: Role.REFERRER } },
-      select: { userId: true, companies: true, acceptingRequests: true },
+    const { email } = await tx.user.findUniqueOrThrow({
+      where: { id: candidate.id },
+      select: { email: true },
     });
+    const found = await tx.referrerProfile.findFirst({
+      where: { userId: input.referrerId, user: { role: Role.REFERRER } },
+      select: {
+        userId: true,
+        companies: true,
+        acceptingRequests: true,
+        user: { select: { email: true } },
+      },
+    });
+    // #48 AC3: a referrer in the other group (test or real) is refused like an unknown one, so
+    // a real candidate's request can never reach the shared demo referrer.
+    const profile = found && canReach(email, found.user.email) ? found : null;
     const existing = profile
       ? await tx.referralRequest.findMany({
           where: { candidateId: candidate.id, referrerId: profile.userId },
