@@ -87,6 +87,9 @@ sequenceDiagram
   fixture use `example.com`, so a real candidate's resume link never lands in the shared demo
   referrer's queue, and text anyone can put on the demo profile never reaches a real candidate.
   `canReach` (`src/lib/referrals/sandbox.ts`) is the rule; `submitRequest` enforces it.
+  Accepted risk: everyone who presses "Try as a referrer" is the same user, so they share the demo
+  referrer's queue, private notes, feedback and quota. Only test data can reach that account, and
+  `npm run db:seed` resets its profile.
 - Sign-up says when an email is already registered. Without email verification a sign-up form
   can't hide that, because a new address succeeds; the sign-in form never reveals it.
 
