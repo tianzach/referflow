@@ -46,9 +46,10 @@ describe("AC1: isTestEmail is true only for domains reserved for testing", () =>
     expect(isTestEmail("a@gmail.com@example.com")).toBe(true);
   });
 
-  it("treats a string without a domain as a real account", () => {
+  it("treats a string without an @ as a real account, even a reserved domain on its own", () => {
     expect(isTestEmail("not-an-email")).toBe(false);
     expect(isTestEmail("")).toBe(false);
+    expect(isTestEmail("example.com")).toBe(false);
   });
 });
 
