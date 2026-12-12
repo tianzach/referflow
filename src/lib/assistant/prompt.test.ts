@@ -97,6 +97,12 @@ describe("AC5: the output schema handed to the agent matches the validator", () 
     });
   });
 
+  // Found by a real run: the Claude Code CLI rejects the schema when it names a draft it can't
+  // resolve ("no schema with key or ref .../draft/2020-12/schema") and exits before the model runs.
+  it("names no $schema draft, which the Claude Code CLI can't resolve", () => {
+    expect(ASSISTANT_OUTPUT_JSON_SCHEMA).not.toHaveProperty("$schema");
+  });
+
   it("carries the score range and the list limits", () => {
     expect(ASSISTANT_OUTPUT_JSON_SCHEMA).toMatchObject({
       properties: {
