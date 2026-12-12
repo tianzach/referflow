@@ -113,14 +113,56 @@ month (UTC). Approving is allowed only while `referredThisMonth + approvedNotYet
 monthlyQuota`, so a referrer can't over-commit. A candidate can't open a second active request to
 the same referrer for the same company + role (active = not terminal).
 
+## AI referral assistant (issue #50)
+
+```mermaid
+sequenceDiagram
+  participant B as Candidate browser
+  participant A as analyzeWithAssistantAction
+  participant S as analyzeForCandidate
+  participant DB as PostgreSQL
+  participant G as runAssistantAgent (Agent SDK)
+  B->>A: job description + pasted background
+  A->>A: requireUser(CANDIDATE)
+  A->>S: untrusted input
+  S->>S: canUseAssistant → assistantMode → parseAssistantInput
+  S->>DB: advisory lock, count runs in the last hour, log this run
+  S->>G: fixed system prompt + tagged user blocks
+  G->>G: query(): no tools, no settings, temp cwd, JSON schema, 60 s, $0.50
+  G-->>S: structured output (or an error code)
+  S->>S: parseAssistantOutput (Zod)
+  S-->>B: validated analysis rendered as text, or a message
+```
+
+- **Where it runs:** the candidate's new-request page. The candidate pastes a background and the
+  assistant reads the job description from the form. "Use as my note" copies the blurb into the
+  note field. Nothing is sent to the referrer until the candidate sends the request.
+- **Credentials:** `assistantMode` is `api_key` with `ANTHROPIC_API_KEY`, `local_login` with
+  `ASSISTANT_LOCAL_LOGIN=1` outside production (the developer's own Claude Code sign-in, for
+  development and the demo video), and `off` otherwise. Production has no key, so there the
+  panel says the assistant is off and the SDK is never imported.
+- **Untrusted input and output:** the job description and background go only into the user
+  message, inside `<job_description>` / `<candidate_background>` tags, with tag lookalikes
+  neutralized. The agent has no tools, loads no settings or `CLAUDE.md`, runs in an empty
+  temporary directory and gets an env with none of the app's secrets, so an injected instruction
+  has nothing to act with. Its answer must pass `parseAssistantOutput` and is rendered as text.
+  Resume and job links are never sent, so nothing is fetched (A10).
+- **Cost:** 5 runs per candidate per hour (`ASSISTANT_RUN_LIMIT`, enforced with `AssistantRun`
+  under a per-candidate advisory lock, so parallel runs count each other), `maxTurns` 3,
+  `maxBudgetUsd` 0.50 and a 60-second abort per run. `AssistantRun` stores only who ran it and
+  when.
+- **Logs:** error codes and field paths only. SDK errors can quote model text, so their messages
+  are not logged.
+
 ## Key decisions
 
-| Decision                                 | Why                                                                                    |
-| ---------------------------------------- | -------------------------------------------------------------------------------------- |
-| Pure domain functions, thin actions      | Business rules are TDD-able without a DB or Next runtime                               |
-| One role per user                        | Matches the PRD; simplifies policy checks; can add multi-role later                    |
-| Separate PrivateNote / InterviewFeedback | A visibility flag is one bug away from leaking private notes                           |
-| Append-only StatusChange                 | Candidates get a timeline; audit trail for disputes (OWASP A09)                        |
-| Prisma 7 client generated into `src/`    | Prisma 7 default; keeps generated types next to the app code                           |
-| Server Actions over a separate REST API  | One deployable, colocated auth checks; route handlers only for AI streaming            |
-| JWT sessions, read-only proxy            | Credentials needs JWTs; a proxy that sets cookies can undo sign-out on a late response |
+| Decision                                  | Why                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| Pure domain functions, thin actions       | Business rules are TDD-able without a DB or Next runtime                               |
+| One role per user                         | Matches the PRD; simplifies policy checks; can add multi-role later                    |
+| Separate PrivateNote / InterviewFeedback  | A visibility flag is one bug away from leaking private notes                           |
+| Append-only StatusChange                  | Candidates get a timeline; audit trail for disputes (OWASP A09)                        |
+| Prisma 7 client generated into `src/`     | Prisma 7 default; keeps generated types next to the app code                           |
+| Server Actions over a separate REST API   | One deployable, colocated auth checks; route handlers only for AI streaming            |
+| JWT sessions, read-only proxy             | Credentials needs JWTs; a proxy that sets cookies can undo sign-out on a late response |
+| Agent SDK with no tools for the assistant | The task needs no tools, and a prompt injection can't act without them                 |
