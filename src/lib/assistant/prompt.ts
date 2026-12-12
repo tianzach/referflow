@@ -7,10 +7,11 @@ export type AssistantPrompt = { system: string; user: string };
 
 /**
  * The JSON Schema the agent is asked to fill (#50 AC5), generated from the same Zod schema that
- * validates the answer, so the two can't drift apart.
+ * validates the answer, so the two can't drift apart. Zod names its draft in `$schema`, which the
+ * Claude Code CLI can't resolve, so that key is left out.
  */
-export const ASSISTANT_OUTPUT_JSON_SCHEMA: Record<string, unknown> =
-  z.toJSONSchema(assistantOutputSchema);
+const { $schema: _draft, ...outputJsonSchema } = z.toJSONSchema(assistantOutputSchema);
+export const ASSISTANT_OUTPUT_JSON_SCHEMA: Record<string, unknown> = outputJsonSchema;
 
 const SYSTEM_PROMPT = `You help a job seeker ask an employee for a referral.
 
