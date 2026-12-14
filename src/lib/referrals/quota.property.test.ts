@@ -11,15 +11,32 @@ import { canApprove, normalize, quotaUsage, type QuotaRequest } from "./quota";
 const NOW = new Date("2026-12-13T12:00:00Z");
 const ME = "ref-1";
 
+/** NOW's quota month in UTC, as the half-open range [MONTH_START, NEXT_MONTH_START). */
+const MONTH_START = Date.parse("2026-12-01T00:00:00Z");
+const NEXT_MONTH_START = Date.parse("2027-01-01T00:00:00Z");
+
 const status = fc.constantFrom(...Object.values(RequestStatus));
 const change = fc.record({
   to: status,
-  // From two months back to a week ahead, so month boundaries are crossed both ways.
-  createdAt: fc.date({
-    min: new Date("2026-10-01T00:00:00Z"),
-    max: new Date("2026-12-20T00:00:00Z"),
-    noInvalidDate: true,
-  }),
+  createdAt: fc.oneof(
+    {
+      // From the same month last year into next month, so a rule that ignored the year or the
+      // month's end would show.
+      arbitrary: fc.date({
+        min: new Date("2025-12-01T00:00:00Z"),
+        max: new Date("2027-01-07T00:00:00Z"),
+        noInvalidDate: true,
+      }),
+      weight: 2,
+    },
+    {
+      // A third within 2 ms of either edge of the month, where an off-by-one would show.
+      arbitrary: fc
+        .tuple(fc.constantFrom(MONTH_START, NEXT_MONTH_START), fc.integer({ min: -2, max: 2 }))
+        .map(([edge, ms]) => new Date(edge + ms)),
+      weight: 1,
+    },
+  ),
 });
 const request = (referrerId: fc.Arbitrary<string>): fc.Arbitrary<QuotaRequest> =>
   fc.record({ referrerId, status, statusChanges: fc.array(change, { maxLength: 4 }) });
@@ -27,7 +44,35 @@ const mine = fc.array(request(fc.constant(ME)), { maxLength: 12 });
 const others = fc.array(request(fc.constantFrom("ref-2", "ref-3")), { maxLength: 6 });
 const monthlyQuota = fc.integer({ min: 0, max: 15 });
 
+/** The quota rule restated without the code under test: reached REFERRED inside NOW's month. */
+function referredThisMonth(requests: readonly QuotaRequest[]): number {
+  return requests.filter((item) =>
+    item.statusChanges.some(
+      (change) =>
+        change.to === RequestStatus.REFERRED &&
+        change.createdAt.getTime() >= MONTH_START &&
+        change.createdAt.getTime() < NEXT_MONTH_START,
+    ),
+  ).length;
+}
+
+function approvedNotYetReferred(requests: readonly QuotaRequest[]): number {
+  return requests.filter((item) => item.status === RequestStatus.APPROVED).length;
+}
+
 describe("#56 AC3: the quota can't be over-committed", () => {
+  it("counts a request as referred this month exactly when it reached REFERRED in NOW's UTC month", () => {
+    fc.assert(
+      fc.property(monthlyQuota, mine, (quota, requests) => {
+        const usage = quotaUsage({ userId: ME, monthlyQuota: quota }, requests, NOW);
+
+        expect(usage.referredThisMonth).toBe(referredThisMonth(requests));
+        expect(usage.approvedNotYetReferred).toBe(approvedNotYetReferred(requests));
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
   it("leaves between 0 and the quota, and exactly quota − referred − approved when that's positive", () => {
     fc.assert(
       fc.property(monthlyQuota, mine, (quota, requests) => {
@@ -36,10 +81,7 @@ describe("#56 AC3: the quota can't be over-committed", () => {
         expect(usage.remaining).toBeGreaterThanOrEqual(0);
         expect(usage.remaining).toBeLessThanOrEqual(quota);
         expect(usage.remaining).toBe(
-          Math.max(0, quota - usage.referredThisMonth - usage.approvedNotYetReferred),
-        );
-        expect(usage.approvedNotYetReferred).toBe(
-          requests.filter((item) => item.status === RequestStatus.APPROVED).length,
+          Math.max(0, quota - referredThisMonth(requests) - approvedNotYetReferred(requests)),
         );
       }),
       { numRuns: 1000 },
