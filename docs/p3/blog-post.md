@@ -186,10 +186,10 @@ from a leak. The integration test plants a unique string in a note and searches 
 candidate's pages load for it. I only trusted that test after making it fail: adding
 `privateNotes` to the candidate's query turns it red.
 
-The test that taught me the most was one that couldn't fail. "Ten approvals at once approve exactly
-one" passed with the advisory lock removed, because Prisma's pg adapter opens connections on
-demand. The first approval committed before the other nine had connected. Opening ten connections
-first made the race real: without the lock, all ten got through.
+The test that taught me the most was one that couldn't fail. "With one slot left, 10 approvals at
+once approve exactly one" passed with the advisory lock removed, because Prisma's pg adapter opens
+connections on demand. The first approval committed before the other nine had connected. Opening
+ten connections first made the race real: without the lock, all ten got through.
 
 Zichen's reviews found four more tests that wouldn't notice a break, such as nothing ever unticking
 "Accepting requests". The review of my first PR also led him to wall the demo accounts off from

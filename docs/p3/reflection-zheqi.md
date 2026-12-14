@@ -22,11 +22,12 @@ became writing acceptance criteria precise enough to test, and deciding which re
 
 ## A test isn't evidence until you've seen it fail
 
-"Double-check everything" kept finding things. The test "ten approvals at once approve exactly one"
-passed with the advisory lock removed. Prisma's pg adapter opens connections on demand, so the
-first approval committed before the other nine had connected, and the race never happened. Opening
-ten connections first made it real: without the lock, all ten approvals went through. The private
-note test only counted once I had made it fail by adding `privateNotes` to the candidate's query.
+"Double-check everything" kept finding things. The test "with one slot left, 10 approvals at once
+approve exactly one" passed with the advisory lock removed. Prisma's pg adapter opens connections
+on demand, so the first approval committed before the other nine had connected, and the race never
+happened. Opening ten connections first made it real: without the lock, all ten approvals went
+through. The private note test only counted once I had made it fail by adding `privateNotes` to
+the candidate's query.
 
 Reviewing Zichen's PRs the same way found a Bash-guard bypass with combined short flags, the CI AI
 reviewer running in auto mode (a prompt-injection path), Vercel building on Node 26 while CI tested
