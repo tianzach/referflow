@@ -87,3 +87,22 @@ describe("AC1: interview feedback has a round from 1 to 20, a title and a body",
     });
   });
 });
+
+describe("AC1: a CRLF line break counts as one character, as in the textarea", () => {
+  // Browsers count a textarea's line break as one character for maxLength but submit it as CRLF.
+  const fiveThousandAsTyped = `${"x".repeat(4998)}\r\ny`;
+
+  it("accepts a note of 5,000 characters as typed, and stores LF line breaks", () => {
+    expect(parseNote({ body: fiveThousandAsTyped })).toEqual({
+      ok: true,
+      value: { body: `${"x".repeat(4998)}\ny` },
+    });
+  });
+
+  it("does the same for feedback", () => {
+    expect(parseFeedback({ round: "1", title: "Onsite", body: fiveThousandAsTyped })).toEqual({
+      ok: true,
+      value: { round: 1, title: "Onsite", body: `${"x".repeat(4998)}\ny` },
+    });
+  });
+});
