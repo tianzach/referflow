@@ -102,6 +102,7 @@ test.describe("AC6: a referrer moves a request through the pipeline", () => {
     await signOut(page);
     await signIn(page, candidate, "/candidate");
     await page.goto(`/candidate/requests/${id}`);
+    // AC6: each step shows the referrer as the actor.
     const timeline = page.getByRole("region", { name: "Timeline" });
     for (const step of [
       "Pending → Approved",
@@ -109,7 +110,7 @@ test.describe("AC6: a referrer moves a request through the pipeline", () => {
       "Referred → Interviewing",
       "Interviewing → Offer",
     ]) {
-      await expect(timeline).toContainText(step);
+      await expect(timeline).toContainText(`${step}, by ${referrer.name}`);
     }
   });
 
@@ -134,6 +135,9 @@ test.describe("AC6: a referrer moves a request through the pipeline", () => {
     await page.goto(`/candidate/requests/${id}`);
     await expect(page.getByRole("main").locator("p", { hasText: "Declined:" })).toContainText(
       "We aren't hiring new grads this quarter.",
+    );
+    await expect(page.getByRole("region", { name: "Timeline" })).toContainText(
+      `Pending → Declined, by ${referrer.name}`,
     );
   });
 
