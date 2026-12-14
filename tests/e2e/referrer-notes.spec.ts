@@ -76,15 +76,16 @@ test.describe("AC5: private notes and interview feedback", () => {
   test("the candidate sees the round-1 feedback and never the private note", async ({ page }) => {
     const referrer = await newReferrer(page);
     const { candidate, id } = await newRequest(page, referrer);
-    const secret = unique("Weak on algorithms");
+    // A unique string to search the candidate's page for: a test marker, not a credential.
+    const marker = unique("Weak on algorithms");
     await signIn(page, referrer, "/referrer");
     await page.goto(`/referrer/requests/${id}`);
 
     const notes = page.getByRole("region", { name: "Private notes" });
     await expect(notes).toContainText("Only you can see these");
-    await notes.getByLabel("Note", { exact: true }).fill(secret);
+    await notes.getByLabel("Note", { exact: true }).fill(marker);
     await notes.getByRole("button", { name: "Add note" }).click();
-    await expect(notes.getByRole("list")).toContainText(secret);
+    await expect(notes.getByRole("list")).toContainText(marker);
     await expect(notes.getByLabel("Note", { exact: true })).toHaveValue("");
 
     const feedback = page.getByRole("region", { name: "Interview feedback" });
@@ -109,9 +110,9 @@ test.describe("AC5: private notes and interview feedback", () => {
     await expect(page.getByRole("region", { name: "Interview feedback" })).toContainText(
       "Round 1: Phone screen",
     );
-    await expect(page.getByRole("main")).not.toContainText(secret);
+    await expect(page.getByRole("main")).not.toContainText(marker);
     // The whole document too, inline RSC payload included, not just the rendered text.
-    expect(await page.content()).not.toContain(secret);
+    expect(await page.content()).not.toContain(marker);
   });
 
   test("a blank note is refused with a message", async ({ page }) => {
