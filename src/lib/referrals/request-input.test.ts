@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { newReferralRequestSchema } from "./request-input";
 
+const JOB_DESCRIPTION =
+  "Build and operate payment APIs used by millions of businesses. Experience with TypeScript is a plus.";
+
+// Every text field has spaces around it, so the trim test covers each one.
 const validInput = {
-  referrerId: "ref_123",
+  referrerId: " ref_123 ",
   company: "  Stripe ",
   roleTitle: " New Grad Software Engineer ",
-  jobDescription:
-    "Build and operate payment APIs used by millions of businesses. Experience with TypeScript is a plus.",
+  jobDescription: `\n  ${JOB_DESCRIPTION}  \n`,
   jobUrl: "https://stripe.com/jobs/listing/new-grad-swe/123",
   resumeUrl: "https://drive.google.com/file/d/abc/view",
-  candidateNote: "We met at the NEU alumni panel.",
+  candidateNote: "  We met at the NEU alumni panel. ",
 };
 
 describe("newReferralRequestSchema", () => {
@@ -17,8 +20,28 @@ describe("newReferralRequestSchema", () => {
     const result = newReferralRequestSchema.safeParse(validInput);
 
     expect(result.success).toBe(true);
-    expect(result.data?.company).toBe("Stripe");
-    expect(result.data?.roleTitle).toBe("New Grad Software Engineer");
+    expect(result.data).toEqual({
+      referrerId: "ref_123",
+      company: "Stripe",
+      roleTitle: "New Grad Software Engineer",
+      jobDescription: JOB_DESCRIPTION,
+      jobUrl: validInput.jobUrl,
+      resumeUrl: validInput.resumeUrl,
+      candidateNote: "We met at the NEU alumni panel.",
+    });
+  });
+
+  it("checks the job description's length after trimming", () => {
+    const padded = `${"x".repeat(49)}${" ".repeat(20)}`;
+    const result = newReferralRequestSchema.safeParse({ ...validInput, jobDescription: padded });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["jobDescription"]);
+  });
+
+  it("rejects a blank referrer", () => {
+    const result = newReferralRequestSchema.safeParse({ ...validInput, referrerId: "   " });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["referrerId"]);
   });
 
   it("treats candidateNote as optional", () => {
@@ -43,6 +66,8 @@ describe("newReferralRequestSchema", () => {
   it.each([
     ["http (not https)", "http://drive.google.com/file/d/abc"],
     ["javascript: scheme", "javascript:alert(1)"],
+    ["a scheme that only starts with https", "httpsx://drive.google.com/file/d/abc"],
+    ["a scheme that only ends with https", "xhttps://drive.google.com/file/d/abc"],
     ["not a URL", "my resume"],
   ])("rejects a resume link that is %s", (_label, resumeUrl) => {
     const result = newReferralRequestSchema.safeParse({ ...validInput, resumeUrl });

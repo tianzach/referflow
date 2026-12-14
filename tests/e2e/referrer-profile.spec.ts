@@ -60,6 +60,22 @@ test.describe("AC5: a referrer sets companies and quota", () => {
     );
   });
 
+  test("turning off accepting requests is saved and stays off after a reload", async ({ page }) => {
+    await signUp(page, "referrer", "Pat Referrer");
+    await page.goto("/referrer/profile");
+    await page.getByLabel("Companies").fill("Stripe");
+    const accepting = page.getByLabel("Accepting requests");
+    await expect(accepting).toBeChecked();
+
+    await accepting.uncheck();
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(formStatus(page)).toHaveText("Saved.");
+
+    await page.reload();
+    await expect(page.getByLabel("Accepting requests")).not.toBeChecked();
+    await expect(page.getByLabel("Companies")).toHaveValue("Stripe");
+  });
+
   test("reports each invalid field and keeps what was typed", async ({ page }) => {
     await signUp(page, "referrer", "Rae Referrer");
     await page.goto("/referrer/profile");
