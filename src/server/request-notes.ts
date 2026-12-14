@@ -5,11 +5,17 @@ import type { FeedbackInput, NoteInput } from "@/lib/referrals/notes-input";
 export type NoteOutcome = { ok: true } | { ok: false; error: "NOT_FOUND" };
 export type FeedbackOutcome = { ok: true } | { ok: false; error: "NOT_FOUND" | "NOT_REFERRED_YET" };
 
-/** Who a request belongs to and where it stands: all the policy needs. */
+/** Who a request belongs to, where it stands and how it got there: all the policy needs. */
 function requestParties(id: string) {
   return db.referralRequest.findUnique({
     where: { id },
-    select: { candidateId: true, referrerId: true, status: true },
+    select: {
+      candidateId: true,
+      referrerId: true,
+      status: true,
+      // #17: a CLOSED request takes feedback only if one of these moved it to REFERRED.
+      statusChanges: { select: { to: true } },
+    },
   });
 }
 
@@ -34,8 +40,8 @@ export async function addPrivateNote(
 
 /**
  * #36 AC4: only the assigned referrer writes interview feedback, and only once the request has
- * been referred. The policy checks the party first, so anyone else gets NOT_FOUND and never
- * learns the request's stage.
+ * been referred (for a CLOSED request, before it closed: #17). The policy checks the party first,
+ * so anyone else gets NOT_FOUND and never learns the request's stage.
  */
 export async function addInterviewFeedback(
   user: SessionUser,

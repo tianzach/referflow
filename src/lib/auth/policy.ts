@@ -1,5 +1,9 @@
 import { RequestStatus, Role } from "@/generated/prisma/enums";
-import type { PrivateNoteModel, ReferrerProfileModel } from "@/generated/prisma/models";
+import type {
+  PrivateNoteModel,
+  ReferrerProfileModel,
+  StatusChangeModel,
+} from "@/generated/prisma/models";
 import { partyOf, type Actor, type RequestParties } from "@/lib/referrals/parties";
 
 /** The session user (`{ id, role }`) that every policy check is made for. */
@@ -34,24 +38,40 @@ export function canReadFeedback(user: SessionUser, request: RequestParties): Pol
   return canViewRequest(user, request);
 }
 
-/** Statuses in which the request has been referred, as listed in issue #9 (AC4). */
-const FEEDBACK_STATUSES: ReadonlySet<RequestStatus> = new Set([
+/** Statuses a request reaches only by being referred, as listed in issue #9 (AC4). */
+const REFERRED_STATUSES: ReadonlySet<RequestStatus> = new Set([
   RequestStatus.REFERRED,
   RequestStatus.INTERVIEWING,
   RequestStatus.OFFER,
-  RequestStatus.CLOSED,
 ]);
 
+/** A request, where it stands and its StatusChange history (`to` is all the rule reads). */
+type FeedbackRequest = RequestParties & {
+  status: RequestStatus;
+  statusChanges: readonly Pick<StatusChangeModel, "to">[];
+};
+
 /**
- * Only the assigned referrer writes feedback, and only after referring (AC4). The party check comes
- * first so a user without access never learns the request's stage.
+ * CLOSED is also reached from PENDING and APPROVED, so a CLOSED request counts as referred only
+ * if its history has a move to REFERRED (#17). The other statuses decide on their own (#9 AC4).
+ */
+function hasBeenReferred(request: FeedbackRequest): boolean {
+  if (request.status === RequestStatus.CLOSED) {
+    return request.statusChanges.some((change) => change.to === RequestStatus.REFERRED);
+  }
+  return REFERRED_STATUSES.has(request.status);
+}
+
+/**
+ * Only the assigned referrer writes feedback, and only after referring (AC4, #17). The party check
+ * comes first so a user without access never learns the request's stage.
  */
 export function canWriteFeedback(
   user: SessionUser,
-  request: RequestParties & { status: RequestStatus },
+  request: FeedbackRequest,
 ): PolicyResult<"FORBIDDEN" | "NOT_REFERRED_YET"> {
   if (!isAssignedReferrer(user, request)) return { ok: false, error: "FORBIDDEN" };
-  if (!FEEDBACK_STATUSES.has(request.status)) return { ok: false, error: "NOT_REFERRED_YET" };
+  if (!hasBeenReferred(request)) return { ok: false, error: "NOT_REFERRED_YET" };
   return { ok: true };
 }
 
