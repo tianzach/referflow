@@ -83,7 +83,9 @@ export function transition(
 /** Statuses `actor` may move `request` to, in pipeline order. Use it to decide which buttons to show. */
 export function allowedTransitions(request: RequestRef, actor: Actor): RequestStatus[] {
   const party = partyOf(request, actor);
+  // Stryker disable next-line ConditionalExpression: equivalent. With no party, no edge lists null, so the filter returns [] anyway; the guard narrows the type.
   if (!party) return [];
   const edges = RULES[request.status] ?? {};
+  // Stryker disable next-line OptionalChaining: equivalent. `to` comes from Object.keys(edges), so edges[to] is always set; `?.` is only for the Partial type.
   return (Object.keys(edges) as RequestStatus[]).filter((to) => edges[to]?.includes(party));
 }

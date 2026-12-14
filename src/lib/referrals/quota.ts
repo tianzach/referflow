@@ -74,11 +74,12 @@ export function canApprove(
 }
 
 /**
- * Trim, collapse inner whitespace, lowercase: " Jane  STREET" matches "Jane Street" (AC4, AC5),
- * but "Stripe Inc" still isn't "Stripe".
+ * Trim, collapse inner whitespace, fold case: " Jane  STREET" matches "Jane Street" (AC4, AC5),
+ * but "Stripe Inc" still isn't "Stripe". Case is folded upper then lower, so "STRASSE" matches
+ * "Straße" and "IŞIK" matches "Işık", which lowercasing alone misses.
  */
 export function normalize(text: string): string {
-  return text.trim().replace(/\s+/g, " ").toLowerCase();
+  return text.trim().replace(/\s+/g, " ").toUpperCase().toLowerCase();
 }
 
 export function canSubmitRequest(
