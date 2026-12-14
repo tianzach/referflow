@@ -23,9 +23,9 @@ const otherReferrer: SessionUser = { id: "referrer-2", role: Role.REFERRER };
 
 const request = { candidateId: candidate.id, referrerId: referrer.id };
 
-/** The same request, currently in `status`. */
-function requestIn(status: RequestStatus) {
-  return { ...request, status };
+/** The same request, currently in `status`, whose StatusChange rows moved it to each of `history`. */
+function requestIn(status: RequestStatus, history: readonly RequestStatus[] = []) {
+  return { ...request, status, statusChanges: history.map((to) => ({ to })) };
 }
 
 const ALLOWED = { ok: true };
@@ -75,7 +75,9 @@ describe("AC3: canReadFeedback follows the canViewRequest rule", () => {
 });
 
 describe("AC4: canWriteFeedback allows only the assigned referrer, once the request is referred", () => {
-  it.each([REFERRED, INTERVIEWING, OFFER, CLOSED])(
+  // Decided by the status alone, so these requests have no history. CLOSED depends on the
+  // history: see #17 below.
+  it.each([REFERRED, INTERVIEWING, OFFER])(
     "the assigned referrer may write feedback on a %s request",
     (status) => {
       expect(canWriteFeedback(referrer, requestIn(status))).toEqual(ALLOWED);
@@ -99,6 +101,51 @@ describe("AC4: canWriteFeedback allows only the assigned referrer, once the requ
     it.each(Object.values(RequestStatus))("is FORBIDDEN on a %s request", (status) => {
       expect(canWriteFeedback(user, requestIn(status))).toEqual(FORBIDDEN);
     });
+  });
+});
+
+// #17: a request also reaches CLOSED without being referred (withdrawn while pending, or closed
+// after approval), so for a CLOSED request the StatusChange history decides.
+const REFERRED_THEN_CLOSED = [PENDING, APPROVED, REFERRED, CLOSED];
+
+describe("#17 AC1: feedback on a CLOSED request needs a move to REFERRED in its history", () => {
+  it.each([
+    ["referred, then closed", REFERRED_THEN_CLOSED],
+    ["interviewed, then closed", [PENDING, APPROVED, REFERRED, INTERVIEWING, CLOSED]],
+  ])("the assigned referrer may write feedback on a request %s", (_label, history) => {
+    expect(canWriteFeedback(referrer, requestIn(CLOSED, history))).toEqual(ALLOWED);
+  });
+
+  it.each([
+    ["the owning candidate", candidate],
+    ["another candidate", otherCandidate],
+    ["another referrer", otherReferrer],
+  ])("%s is still FORBIDDEN on it", (_label, user) => {
+    expect(canWriteFeedback(user, requestIn(CLOSED, REFERRED_THEN_CLOSED))).toEqual(FORBIDDEN);
+  });
+});
+
+describe("#17 AC2: a request closed from PENDING or APPROVED is NOT_REFERRED_YET", () => {
+  it.each([
+    ["withdrawn while pending", [PENDING, CLOSED]],
+    ["closed after approval", [PENDING, APPROVED, CLOSED]],
+    // No StatusChange row at all can't show a referral, so it fails closed.
+    ["with no history", []],
+  ])("on a request %s", (_label, history) => {
+    expect(canWriteFeedback(referrer, requestIn(CLOSED, history))).toEqual(NOT_REFERRED_YET);
+  });
+});
+
+describe("#17 AC3: the other statuses behave as before (#9 AC4), whatever their history", () => {
+  it.each([
+    [REFERRED, [PENDING, APPROVED, REFERRED], ALLOWED],
+    [INTERVIEWING, [PENDING, APPROVED, REFERRED, INTERVIEWING], ALLOWED],
+    [OFFER, [PENDING, APPROVED, REFERRED, INTERVIEWING, OFFER], ALLOWED],
+    [PENDING, [PENDING], NOT_REFERRED_YET],
+    [APPROVED, [PENDING, APPROVED], NOT_REFERRED_YET],
+    [DECLINED, [PENDING, DECLINED], NOT_REFERRED_YET],
+  ])("%s after %j → %o", (status, history, expected) => {
+    expect(canWriteFeedback(referrer, requestIn(status, history))).toEqual(expected);
   });
 });
 

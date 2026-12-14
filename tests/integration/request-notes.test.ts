@@ -8,13 +8,15 @@ import { moveRequest } from "@/server/move-request";
 import { getRequestForReferrer } from "@/server/referrer-requests";
 import { addInterviewFeedback, addPrivateNote } from "@/server/request-notes";
 import { submitRequest } from "@/server/submit-request";
+import { withdrawRequest } from "@/server/withdraw-request";
 
 /**
  * Issue #36 AC2–AC4 against a real Postgres (tracked in #37, AC5): private notes stay with their
- * author, and interview feedback reaches the candidate once the request has been referred.
+ * author, and interview feedback reaches the candidate once the request has been referred. #17:
+ * a CLOSED request takes feedback only if it was referred before it closed.
  */
 
-const { APPROVED, REFERRED } = RequestStatus;
+const { APPROVED, REFERRED, CLOSED } = RequestStatus;
 
 const run = `it-notes-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const createdUserIds: string[] = [];
@@ -183,5 +185,32 @@ describe("AC4: interview feedback comes from the assigned referrer, once the req
       [1, "Phone screen"],
       [2, "Onsite"],
     ]);
+  });
+});
+
+describe("#17: feedback on a CLOSED request only if it was referred", () => {
+  it("is NOT_REFERRED_YET on a request withdrawn while pending or closed after approval (AC2)", async () => {
+    const withdrawn = await setup("closed-pending");
+    expect(await withdrawRequest(withdrawn.candidate, withdrawn.id)).toEqual({ ok: true });
+    const closed = await setup("closed-approved");
+    expect(await moveRequest(closed.referrer, closed.id, APPROVED)).toEqual({ ok: true });
+    expect(await moveRequest(closed.referrer, closed.id, CLOSED)).toEqual({ ok: true });
+
+    for (const { referrer, id } of [withdrawn, closed]) {
+      expect(await addInterviewFeedback(referrer, id, feedback)).toEqual({
+        ok: false,
+        error: "NOT_REFERRED_YET",
+      });
+      expect(await db.interviewFeedback.count({ where: { requestId: id } })).toBe(0);
+    }
+  });
+
+  it("is saved on a request closed after it was referred (AC1)", async () => {
+    const { referrer, id } = await setup("closed-referred");
+    await refer(referrer, id);
+    expect(await moveRequest(referrer, id, CLOSED)).toEqual({ ok: true });
+
+    expect(await addInterviewFeedback(referrer, id, feedback)).toEqual({ ok: true });
+    expect(await db.interviewFeedback.count({ where: { requestId: id } })).toBe(1);
   });
 });
