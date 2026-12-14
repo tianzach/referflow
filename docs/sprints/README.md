@@ -8,7 +8,7 @@ async standups and a retrospective.
 | ------ | --------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | 1      | Nov 22 – Dec 6  | Domain core with strict TDD, Claude Code workflow, `/tdd-issue` and MCP | [planning](sprint-1/planning.md) · [retro](sprint-1/retro.md)                                                               |
 | 2      | Dec 7 – Dec 10  | Both roles usable end to end, deployed on Vercel, full CI/CD            | [planning](sprint-2/planning.md) · [standups](https://github.com/tianzach/referflow/issues/24) · [retro](sprint-2/retro.md) |
-| 3      | Dec 11 – Dec 14 | AI assistant, E2E and bonus testing, polish, blog, video, reflections   | [planning](sprint-3/planning.md) · [standups](https://github.com/tianzach/referflow/issues/42) · retro (Dec 14)             |
+| 3      | Dec 11 – Dec 14 | AI assistant, E2E and bonus testing, polish, blog, video, reflections   | [planning](sprint-3/planning.md) · [standups](https://github.com/tianzach/referflow/issues/42) · [retro](sprint-3/retro.md) |
 
 ## Rituals
 
