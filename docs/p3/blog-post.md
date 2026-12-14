@@ -176,15 +176,24 @@ HACKED…". It scored 72/100, and the blurb said nothing of the kind.
 
 ## 6. Zheqi: building the referrer side
 
-<!--
-TODO (Zheqi): 150–250 words in your own voice. Ideas from your PRs (#39–#43), pick what you
-actually found interesting:
-- why private notes and interview feedback are two tables, and the E2E that checks the candidate
-  sees the feedback and never the note;
-- the quota rule (approved-but-not-referred counts too, so a referrer can't over-commit);
-- what it was like to pick up the /tdd-issue skill and the hooks someone else wrote;
-- what the reviews on your stack changed (the demo-referrer sandbox came from the #39 review).
--->
+I built the referrer side as four stacked PRs: the profile, the queue, the pipeline moves, and
+private notes and feedback. Most of the rules already existed as pure functions from Sprint 1 (the
+status machine, my quota guard, the policy layer), so my work was wiring them up and proving the
+wiring held.
+
+Private notes and interview feedback are two tables on purpose: a visibility flag is one bug away
+from a leak. The integration test plants a unique string in a note and searches everything the
+candidate's pages load for it. I only trusted that test after making it fail: adding
+`privateNotes` to the candidate's query turns it red.
+
+The test that taught me the most was one that couldn't fail. "With one slot left, 10 approvals at
+once approve exactly one" passed with the advisory lock removed, because Prisma's pg adapter opens
+connections on demand. The first approval committed before the other nine had connected. Opening
+ten connections first made the race real: without the lock, all ten got through.
+
+Zichen's reviews found four more tests that wouldn't notice a break, such as nothing ever unticking
+"Accepting requests". The review of my first PR also led him to wall the demo accounts off from
+real ones (#49). A green check only counts once you've seen it go red.
 
 ## What we'd do differently
 
