@@ -106,13 +106,13 @@ describe("AC4 (security): callbackUrl only accepts same-site paths", () => {
     "/candidate/..//evil.example",
     // Malformed percent-encoding: decodeURIComponent throws on it.
     "/candidate%E0%A4%A",
-    // Found by the #56 property test: with nothing after the stripped tab or newline, "//" has an
-    // empty host and the URL parser throws instead of parsing.
+    // Found by the #56 property test: once the parser strips the tab or newline, "//" has an empty
+    // host, and the URL parser throws instead of parsing. Each of these gets past the decode step.
     "/\t/",
     "/\n/",
     "/\r/",
     "/\t/\t",
-    "/\r/%",
+    "/\r/?a",
   ])("falls back to home for %j", (raw) => {
     expect(safeCallbackUrl(raw, "/referrer")).toBe("/referrer");
   });

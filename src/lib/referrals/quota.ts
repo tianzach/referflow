@@ -75,9 +75,9 @@ export function canApprove(
 
 /**
  * Trim, collapse inner whitespace, fold case: " Jane  STREET" matches "Jane Street" (AC4, AC5),
- * but "Stripe Inc" still isn't "Stripe". Case is folded upper then lower, so "STRASSE" matches
- * "Straße" and "IŞIK" matches "Işık", which lowercasing alone misses. Lowercasing first turns
- * the capital ẞ into ß, which uppercasing then spells "SS" like every other ß (#56).
+ * but "Stripe Inc" still isn't "Stripe". Case is folded lower, upper, then lower. Upper then lower
+ * makes "STRASSE" match "Straße" and "IŞIK" match "Işık", which lowercasing alone misses, and
+ * lowercasing first turns the capital ẞ into ß, which uppercasing then spells "SS" (#56).
  */
 export function normalize(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase().toUpperCase().toLowerCase();
