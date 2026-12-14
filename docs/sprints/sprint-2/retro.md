@@ -52,7 +52,15 @@
 
 **Zheqi:**
 
-- _to fill in_
+- Re-running each claim before approving made my reviews evidence, not opinion. I replayed the red
+  → green commits, and re-ran #29's race tests with the lock or the status re-check taken out (both
+  failed). That is how the Bash-guard bypass (#21), the CI reviewer's auto mode and the Node 26
+  build (#22) turned up.
+- The referrer area sits on Sprint 1's pure rules (the status machine, my quota guard, the policy
+  layer) without changing them, so most of #33–#35 was wiring plus tests, with a red before every
+  green.
+- The five referrer issues (#33–#37) went up with testable acceptance criteria the evening the plan
+  was accepted.
 
 ## What didn't go well
 
@@ -67,7 +75,14 @@
 
 **Zheqi:**
 
-- _to fill in_
+- I started reviewing on Dec 9, two days after #21 and #22 opened, so nothing merged until that
+  evening and the referrer work was squeezed into the sprint's last two days. The goal slipped
+  partly on my side.
+- My standups came late: one on Dec 9, then two on the evening of Dec 10 (Pacific), which GitHub
+  dates Dec 11. Posting daily from Dec 7 would have kept them inside the sprint.
+- Five review worktrees, each with its own `node_modules`, filled my disk on Dec 9. The local
+  Postgres crashed and two review runs were lost. I now keep one worktree and remove each after its
+  PR.
 
 ## Action items for Sprint 3
 
