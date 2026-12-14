@@ -1,0 +1,41 @@
+# Showcase submission (Google Form answers)
+
+Copy these into the form. Fill in the two links marked _TODO_ once the video is uploaded and the
+blog post is published, then update this file and the README in the same PR.
+
+| Field        | Answer                                                                                |
+| ------------ | ------------------------------------------------------------------------------------- |
+| Project name | ReferFlow                                                                             |
+| Team         | Zichen Tian, Zheqi Lv                                                                 |
+| Tagline      | A referral and interview tracker for candidates and referrers, built with Claude Code |
+| Live app     | https://referflow-mu.vercel.app (use "Try as a candidate" or "Try as a referrer")     |
+| Repository   | https://github.com/tianzach/referflow                                                 |
+| Demo video   | _TODO: unlisted YouTube link_                                                         |
+| Blog post    | _TODO: dev.to or Medium link_                                                         |
+| Thumbnail    | [`thumbnail.png`](./thumbnail.png) (1280×720)                                         |
+
+## Short description (about 50 words)
+
+ReferFlow replaces referral DMs and spreadsheets. Candidates send structured requests and watch them
+move from Pending to Offer. Referrers set companies and a monthly quota, work a review queue, and
+leave private notes plus feedback the candidate can read. A Claude Agent SDK assistant scores a
+candidate's fit and drafts the referral blurb.
+
+## Longer description (if the form asks for one)
+
+Built as a pair over three sprints with Claude Code. The rules that matter are enforced by hooks,
+not just written in `CLAUDE.md`. Features go through a `/tdd-issue` skill that commits failing tests
+before code. Every PR gets a review from a fresh, read-only reviewer session plus an AI review in
+CI. The pipeline runs lint, typecheck, unit and integration tests (70% coverage gate), Playwright
+E2E, npm audit, Gitleaks and CodeQL before Vercel deploys. Stryker mutation testing runs at a 95%
+gate and scores 100%.
+
+Stack: Next.js 16, React 19, TypeScript, Tailwind CSS 4, PostgreSQL 17 with Prisma 7, Auth.js,
+Zod 4, Vitest, Playwright, Stryker, the Claude Agent SDK, Vercel and GitHub Actions.
+
+## Notes for graders
+
+- The demo buttons sign in as seeded accounts. They only ever see each other: test accounts and
+  real accounts can't reach each other (#48).
+- The AI assistant is off on the public deployment, because it would need a paid API key. The video
+  shows it running locally; the README explains how to turn it on.
