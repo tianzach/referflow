@@ -37,6 +37,7 @@ npm run lint             # ESLint flat config (+ eslint-config-prettier)
 npm run format:check     # Prettier check; `npm run format` writes
 npm run typecheck        # next typegen && tsc --noEmit
 npm test                 # Vitest, single run
+npm run test:mutation    # Stryker on src/lib/**, fails below a 95% mutation score (~15 s)
 npx vitest run src/lib/referrals/status-machine.test.ts   # one file
 npx vitest run -t "rejects a skipped stage"               # by test name
 npm run test:coverage    # fails below 70% on src/lib/**
@@ -108,12 +109,17 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 - Unit tests sit next to the code (`foo.ts` + `foo.test.ts`). DB-backed integration tests go in
   `tests/integration/`, Playwright specs in `tests/e2e/`.
 - Coverage gate: 70% statements/branches/functions/lines on `src/lib/**`.
+- Mutation gate: `npm run test:mutation` (Stryker) must stay at or above 95% on `src/lib/**`.
+  The report is in `reports/mutation/index.html`. A surviving mutant means no test notices that
+  change. Kill it with a sharper test, or, if no test could ever tell it apart, mark it with
+  `// Stryker disable next-line <mutator>: equivalent. <why>`. Run it after changing `src/lib`.
 - Do not weaken or delete a failing test to get green; fix the code or ask.
 
 ## Git workflow
 
 - Branch per GitHub issue: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>`.
 - Conventional Commits; reference the issue (`(#12)`) in the subject or body.
+- Merge PRs with a merge commit, never squash, so the red → green history survives on `main`.
 - PRs include the AI-disclosure block from `.github/pull_request_template.md`.
 - Never commit `.env*` (except `.env.example`), generated Prisma client, or coverage output.
 
@@ -145,9 +151,41 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
 - A09 Logging & Monitoring → status changes are audited in `StatusChange`.
 - A10 SSRF → never fetch user-supplied URLs server-side without an allowlist.
 
+## Claude Code tooling
+
+| Piece | Where                                 | What it enforces / does                                                     |
+| ----- | ------------------------------------- | --------------------------------------------------------------------------- |
+| Hook  | `PreToolUse` → `protect-files.mjs`    | Blocks edits to `src/generated/**`, migrations, lockfile, `.git/`, `.env*`  |
+| Hook  | `PreToolUse` → `guard-bash.mjs`       | Blocks `gh pr review --approve` / `--request-changes`: Claude never decides |
+| Hook  | `PostToolUse` → `format-and-lint.mjs` | Prettier + `eslint --fix` on the edited file; leftover lint errors go back  |
+| Hook  | `Stop` → `verify-on-stop.mjs`         | `typecheck` + `npm test` before a turn ends (skips TDD red commits, docs)   |
+| Skill | `/tdd-issue <n>`                      | Issue → branch → red/green/refactor per AC → PR (writer)                    |
+| Skill | `/review-pr <n>`                      | C.L.E.A.R. review from a fresh session → `.review-pr/<n>/review.md`         |
+| Agent | `clear-reviewer`                      | Context, Logic, Evidence, Architecture; `Read`/`Grep`/`Glob` only           |
+| Agent | `security-reviewer`                   | OWASP + the invariants above (PrivateNote, policy, Zod, SSRF); read-only    |
+| MCP   | `.mcp.json` → Playwright              | Drive the running app on localhost to verify UI before writing E2E specs    |
+
+Hooks live in `.claude/hooks/` and are tested in `tests/unit/claude-hooks.test.ts`. The guard
+hooks fail closed (exit 2 on unreadable input). On a branch that touches code, the Stop hook
+runs typecheck + tests at **every** turn end (about 10 s). If it must be skipped, set
+`REFERFLOW_SKIP_STOP_CHECKS=1` and say why in the PR. Commits go through the Gitleaks pre-commit
+hook (`.githooks/`, enabled by `npm install`), so install it first: `brew install gitleaks`
+(version 8.19 or later).
+
+**Writer/reviewer:** the session that writes a PR never reviews it. Review from a fresh session,
+then the partner adds a human C.L.E.A.R. review:
+`claude -p "/review-pr <n>" --permission-mode acceptEdits && gh pr review <n> --comment --body-file .review-pr/<n>/review.md`.
+The skill writes the review, and the shell posts it.
+
+**Parallel work:** one git worktree per issue, so two features can run in two sessions at once:
+`git worktree add ../Project3-<n>-<slug> -b feature/<n>-<slug> origin/main`, then symlink or
+install `node_modules` and run `npm run db:generate` there. Remove it with `git worktree remove`
+after the merge.
+
 ## Context management
 
-How we keep sessions focused is documented in `docs/claude-workflow/context-management.md`.
+How we keep sessions focused is documented in `docs/claude-workflow/context-management.md`, and
+what goes in this file versus per-developer auto-memory in `docs/claude-workflow/memory.md`.
 In short: `/clear` between unrelated tasks, `/compact` with a focus hint at phase boundaries,
 `claude --continue` / `--resume` to pick a task back up, and subagents for wide exploration.
 

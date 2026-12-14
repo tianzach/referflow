@@ -16,14 +16,16 @@ const unique = (label: string) =>
   `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function signUp(page: Page, role: "candidate" | "referrer", name: string) {
+  const email = `${unique(`e2e-${role}`)}@example.com`;
   await page.goto("/sign-up");
   const roleLabel = role === "referrer" ? /I give referrals/ : /looking for referrals/;
   await page.getByRole("radio", { name: roleLabel }).check();
   await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByLabel("Email", { exact: true }).fill(`${unique(`e2e-${role}`)}@example.com`);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(role === "referrer" ? "/referrer" : "/candidate");
+  return email;
 }
 
 async function signOut(page: Page) {
@@ -37,9 +39,14 @@ async function signInAsDemoReferrer(page: Page) {
   await expect(page).toHaveURL("/referrer");
 }
 
-/** As a new candidate, send the demo referrer a request for `roleTitle`. Returns its id. */
-async function sendRequestToDemoReferrer(page: Page, candidateName: string, roleTitle: string) {
-  await signUp(page, "candidate", candidateName);
+/** As a new candidate, send the demo referrer a request. Returns its id and the candidate's email. */
+async function sendRequestToDemoReferrer(
+  page: Page,
+  candidateName: string,
+  roleTitle: string,
+  note?: string,
+) {
+  const email = await signUp(page, "candidate", candidateName);
   await page.goto("/candidate/requests/new");
   const referrer = page.getByLabel("Referrer", { exact: true });
   const riley = await referrer
@@ -51,11 +58,12 @@ async function sendRequestToDemoReferrer(page: Page, candidateName: string, role
   await page.getByLabel("Job description").fill(JOB_DESCRIPTION);
   await page.getByLabel("Job posting link").fill("https://stripe.com/jobs/123");
   await page.getByLabel("Resume link").fill("https://example.com/resume.pdf");
+  if (note) await page.getByLabel("Note to the referrer (optional)").fill(note);
   await page.getByRole("button", { name: "Send request" }).click();
   await expect(page).toHaveURL(/\/candidate\/requests\/(?!new)[\w-]+$/);
   const id = new URL(page.url()).pathname.split("/").pop() ?? "";
   await signOut(page);
-  return id;
+  return { id, email };
 }
 
 function tab(page: Page, name: "Pending" | "In progress" | "Closed") {
@@ -68,12 +76,14 @@ test.describe("AC5: the referrer works the queue", () => {
   }) => {
     const candidateName = unique("Quinn Candidate");
     const roleTitle = unique("Platform Engineer");
-    const id = await sendRequestToDemoReferrer(page, candidateName, roleTitle);
+    const note = "<b>Met you at the career fair</b> & would love a referral";
+    const { id, email } = await sendRequestToDemoReferrer(page, candidateName, roleTitle, note);
 
     await signInAsDemoReferrer(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review queue");
     await expect(tab(page, "Pending")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText(/ used this month/)).toBeVisible();
+    // AC3: the demo referrer's quota is 3 (DEMO_REFERRER_PROFILE) and nothing here moves a request.
+    await expect(page.getByText(/ of 3 used this month/)).toBeVisible();
 
     await page.getByRole("link", { name: roleTitle }).click();
 
@@ -81,11 +91,23 @@ test.describe("AC5: the referrer works the queue", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(roleTitle);
     // Cache Components keeps the queue page mounted but hidden after a client navigation, and
     // getByText would match its row too; getByRole only finds the visible main.
-    await expect(page.getByRole("main").getByText(candidateName)).toBeVisible();
-    const posting = page.getByRole("link", { name: "https://stripe.com/jobs/123" });
-    await expect(posting).toHaveAttribute("target", "_blank");
-    await expect(posting).toHaveAttribute("rel", /noopener/);
-    await expect(posting).toHaveAttribute("rel", /noreferrer/);
+    const main = page.getByRole("main");
+    await expect(main.getByText(candidateName)).toBeVisible();
+    // AC4: everything the candidate sent, all rendered as text.
+    await expect(main.getByRole("link", { name: email })).toHaveAttribute(
+      "href",
+      `mailto:${email}`,
+    );
+    await expect(main.getByText("Stripe", { exact: true })).toBeVisible();
+    await expect(main.getByText(JOB_DESCRIPTION)).toBeVisible();
+    await expect(main.getByText(note)).toBeVisible();
+    await expect(main.locator("b", { hasText: "Met you at the career fair" })).toHaveCount(0);
+    for (const url of ["https://stripe.com/jobs/123", "https://example.com/resume.pdf"]) {
+      const link = main.getByRole("link", { name: url });
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", /noopener/);
+      await expect(link).toHaveAttribute("rel", /noreferrer/);
+    }
     await expect(page.getByRole("list", { name: "Timeline" })).toContainText(
       "Submitted by the candidate",
     );
@@ -103,7 +125,7 @@ test.describe("AC5: the referrer works the queue", () => {
   });
 
   test("another referrer opening the request gets the not-found page", async ({ page }) => {
-    const id = await sendRequestToDemoReferrer(page, unique("Quinn"), unique("Data Engineer"));
+    const { id } = await sendRequestToDemoReferrer(page, unique("Quinn"), unique("Data Engineer"));
     await signUp(page, "referrer", "Another Referrer");
 
     await page.goto(`/referrer/requests/${id}`);

@@ -38,7 +38,7 @@ export async function saveProfileAction(
     headline: text(form.get("headline")),
     companies: text(form.get("companies")),
     monthlyQuota: text(form.get("monthlyQuota")),
-    acceptingRequests: form.get("acceptingRequests") === "on",
+    acceptingRequests: form.has("acceptingRequests"),
   });
   if (!parsed.ok) {
     return { status: "invalid", fieldErrors: parsed.error.fieldErrors, savedAt: previous?.savedAt };
