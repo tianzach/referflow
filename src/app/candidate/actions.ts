@@ -4,12 +4,15 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Role } from "@/generated/prisma/enums";
+import type { AssistantFieldErrors } from "@/lib/assistant/input";
+import type { AssistantOutput } from "@/lib/assistant/output";
 import { canSubmitRequest } from "@/lib/auth/policy";
 import {
   newReferralRequestSchema,
   type NewReferralRequestInput,
 } from "@/lib/referrals/request-input";
 import type { PlanError } from "@/lib/referrals/submit";
+import { analyzeForCandidate } from "@/server/assistant";
 import { requireUser } from "@/server/session";
 import { submitRequest } from "@/server/submit-request";
 import { withdrawRequest } from "@/server/withdraw-request";
@@ -107,4 +110,47 @@ export async function withdrawRequestAction(form: FormData): Promise<void> {
   const parsed = withdrawInput.safeParse({ requestId: form.get("requestId") });
   if (parsed.success) await withdrawRequest(user, parsed.data.requestId);
   refresh();
+}
+
+export type AssistantState =
+  | { status: "ok"; value: AssistantOutput }
+  | { status: "error"; message: string; fieldErrors?: AssistantFieldErrors };
+
+/**
+ * Run the AI referral assistant for the signed-in candidate (#50). The input comes from the
+ * client, so it is untrusted: `analyzeForCandidate` validates it, checks the policy and the rate
+ * limit, and returns only a validated analysis or an error code, turned into a message here.
+ */
+export async function analyzeWithAssistantAction(input: unknown): Promise<AssistantState> {
+  const user = await requireUser(Role.CANDIDATE);
+  const outcome = await analyzeForCandidate(user, input);
+  if (outcome.ok) return { status: "ok", value: outcome.value };
+  switch (outcome.error) {
+    case "INVALID_INPUT":
+      return {
+        status: "error",
+        message: "Check the job description and your background.",
+        fieldErrors: outcome.fieldErrors,
+      };
+    case "RATE_LIMITED": {
+      const minutes = Math.max(1, Math.ceil((outcome.retryAt.getTime() - Date.now()) / 60_000));
+      return {
+        status: "error",
+        message: `You’ve used the assistant 5 times in the last hour. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+      };
+    }
+    case "OFF":
+      return { status: "error", message: "The AI assistant isn’t turned on for this site." };
+    case "INVALID_OUTPUT":
+      return {
+        status: "error",
+        message: "The assistant’s answer didn’t pass our checks, so it isn’t shown. Try again.",
+      };
+    case "AGENT_FAILED":
+    case "FORBIDDEN":
+      return {
+        status: "error",
+        message: "The assistant couldn’t finish this time. Try again in a minute.",
+      };
+  }
 }

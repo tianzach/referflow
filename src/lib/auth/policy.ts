@@ -84,6 +84,11 @@ export function canSubmitRequest(user: SessionUser): PolicyResult {
   return allowIf(user.role === Role.CANDIDATE);
 }
 
+/** Only candidates run the AI referral assistant (#50 AC7): it analyzes their own background. */
+export function canUseAssistant(user: SessionUser): PolicyResult {
+  return allowIf(user.role === Role.CANDIDATE);
+}
+
 /**
  * Only the owning candidate withdraws a request (#28 AC5). The status machine also lets the
  * assigned referrer close an approved request, but that is the referrer's own action, recorded
@@ -91,4 +96,13 @@ export function canSubmitRequest(user: SessionUser): PolicyResult {
  */
 export function canWithdrawRequest(user: SessionUser, request: RequestParties): PolicyResult {
   return allowIf(partyOf(request, user) === "owner");
+}
+
+/**
+ * Only the referrer a request is addressed to reviews it in their queue (#34 AC4). Stricter than
+ * canViewRequest: the owner sees the request on their own page, never the referrer's, which shows
+ * the candidate's email and the referrer's private notes.
+ */
+export function canReviewRequest(user: SessionUser, request: RequestParties): PolicyResult {
+  return allowIf(isAssignedReferrer(user, request));
 }
