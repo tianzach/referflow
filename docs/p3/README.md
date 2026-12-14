@@ -13,7 +13,7 @@ linked by number. PRs still open when this was written are marked "open"._
 | [`showcase.md`](./showcase.md)                   | Answers for the showcase Google Form                      |
 | [`thumbnail.png`](./thumbnail.png)               | 1280×720 thumbnail for the showcase                       |
 | [`reflection-zichen.md`](./reflection-zichen.md) | Zichen's individual reflection (about 500 words)          |
-| `reflection-zheqi.md`                            | Zheqi's individual reflection (Zheqi adds it)             |
+| [`reflection-zheqi.md`](./reflection-zheqi.md)   | Zheqi's individual reflection (about 500 words)           |
 
 ## 1. Application quality and architecture
 
