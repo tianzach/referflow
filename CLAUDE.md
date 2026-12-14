@@ -113,6 +113,10 @@ the platform-specific optional packages from the lockfile (npm/cli#4828). Move `
   The report is in `reports/mutation/index.html`. A surviving mutant means no test notices that
   change. Kill it with a sharper test, or, if no test could ever tell it apart, mark it with
   `// Stryker disable next-line <mutator>: equivalent. <why>`. Run it after changing `src/lib`.
+- Property tests (`foo.property.test.ts`, fast-check) take a new seed on every run, so CI keeps
+  exploring. A failure prints its counterexample: pin it as an example test (red), then fix it
+  (green). Give each property a block body: fast-check fails a property that returns anything but
+  `true` or `undefined`, and Vitest's `expect(...)` returns an object.
 - Do not weaken or delete a failing test to get green; fix the code or ask.
 
 ## Git workflow
