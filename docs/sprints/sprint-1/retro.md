@@ -32,6 +32,15 @@
 - Playwright MCP gave Claude eyes on the running app. On #11 it caught text still rendering in
   Arial although the JSX said `font-sans`, which no type check or unit test could see.
 
+**Zheqi:**
+
+- Plan mode before any code on #3 kept the quota guard small: four red → green pairs and two
+  refactors (10 TDD commits in PR #6), and the plan file records what changed against the plan.
+- Replaying the status machine's TDD history commit by commit gave my PR #5 review real evidence.
+  Each red failed for the expected reason, and both refactors kept the test count.
+- Checking my own PR on GitHub showed that the session-log renderer turned parts of both logs into
+  code blocks. The fix (`aaa3847`) went into the shared script, so both partners' logs render.
+
 ## What didn't go well
 
 **Zichen:**
