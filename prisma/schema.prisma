@@ -45,6 +45,7 @@ model User {
   statusChanges    StatusChange[]
   privateNotes     PrivateNote[]
   feedbackWritten  InterviewFeedback[]
+  assistantRuns    AssistantRun[]
 }
 
 // ---------- Auth.js (@auth/prisma-adapter) tables ----------
@@ -184,4 +185,16 @@ model SignInAttempt {
   createdAt DateTime @default(now())
 
   @@index([email, createdAt])
+}
+
+/// One AI assistant run (#50 AC4), logged before the agent is called so parallel runs count each
+/// other. Only the time is kept: never the job description, the background or the model's answer.
+model AssistantRun {
+  id        String   @id @default(cuid())
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

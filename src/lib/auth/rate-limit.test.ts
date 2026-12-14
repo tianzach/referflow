@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIGN_IN_LIMIT, checkSignInRate } from "./rate-limit";
+import { ASSISTANT_RUN_LIMIT, SIGN_IN_LIMIT, checkSignInRate } from "./rate-limit";
 
 const NOW = new Date("2026-12-08T12:00:00.000Z");
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
@@ -59,5 +59,25 @@ describe("AC3: limits failed sign-ins per email in a sliding 15-minute window", 
     const failures = [1, 2].map(minutesAgo);
     expect(checkSignInRate(failures, NOW, { maxFailures: 2, windowMs: 60_000 }).ok).toBe(true);
     expect(checkSignInRate(failures, NOW, { maxFailures: 2, windowMs: 5 * 60_000 }).ok).toBe(false);
+  });
+});
+
+describe("#50 AC4: limits assistant runs per candidate in a sliding one-hour window", () => {
+  it("is 5 runs per hour", () => {
+    expect(ASSISTANT_RUN_LIMIT).toEqual({ maxFailures: 5, windowMs: 60 * 60_000 });
+  });
+
+  it("allows a sixth run only once the oldest of five has aged out", () => {
+    const runs = [59, 40, 30, 20, 10].map(minutesAgo);
+    expect(checkSignInRate(runs, NOW, ASSISTANT_RUN_LIMIT)).toEqual({
+      ok: false,
+      error: "RATE_LIMITED",
+      retryAt: new Date(minutesAgo(59).getTime() + 60 * 60_000),
+    });
+  });
+
+  it("allows a run when one of the five is exactly an hour old", () => {
+    const runs = [60, 40, 30, 20, 10].map(minutesAgo);
+    expect(checkSignInRate(runs, NOW, ASSISTANT_RUN_LIMIT)).toEqual({ ok: true });
   });
 });

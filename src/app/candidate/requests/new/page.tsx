@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { Role } from "@/generated/prisma/enums";
+import { assistantMode } from "@/lib/assistant/mode";
 import { listOpenReferrers } from "@/server/candidate-requests";
 import { requireUser } from "@/server/session";
 import { NewRequestForm } from "./new-request-form";
@@ -34,8 +35,8 @@ export default function NewRequestPage() {
 }
 
 async function NewRequest() {
-  await requireUser(Role.CANDIDATE);
-  const referrers = await listOpenReferrers();
+  const candidate = await requireUser(Role.CANDIDATE);
+  const referrers = await listOpenReferrers(candidate);
   if (referrers.length === 0) {
     return (
       <p className="mt-8 rounded-xl border border-dashed border-zinc-300 p-6 dark:border-zinc-700">
@@ -43,5 +44,7 @@ async function NewRequest() {
       </p>
     );
   }
-  return <NewRequestForm referrers={referrers} />;
+  // Read per request on the server: the client only learns whether the assistant is on.
+  const assistantOn = assistantMode(process.env) !== "off";
+  return <NewRequestForm referrers={referrers} assistantOn={assistantOn} />;
 }
