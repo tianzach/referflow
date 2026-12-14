@@ -99,6 +99,13 @@ describe("AC1: a CRLF line break counts as one character, as in the textarea", (
     });
   });
 
+  it("turns a lone CR into LF too", () => {
+    expect(parseNote({ body: "First line\rSecond line" })).toEqual({
+      ok: true,
+      value: { body: "First line\nSecond line" },
+    });
+  });
+
   it("does the same for feedback", () => {
     expect(parseFeedback({ round: "1", title: "Onsite", body: fiveThousandAsTyped })).toEqual({
       ok: true,
