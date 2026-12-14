@@ -133,6 +133,12 @@ duplicate-request guard. But lowercasing alone doesn't make "STRASSE" and "Stra�
 guard could miss a repeat request. The fix folds case upper-then-lower. The mutation gate is now
 95% in CI, and the score is 100%.
 
+A 100% mutation score still let two bugs through. Property-based tests (#57) found them by
+running each rule on thousands of generated inputs with `fast-check`. A `callbackUrl` of `/\r/`
+made sign-in throw after a correct password. And a company typed with the capital `ẞ` didn't match
+the same name spelled with `ß`, because uppercasing spells `ß` as `SS` but leaves `ẞ` alone. Case
+now folds lower, upper, then lower.
+
 Concurrency gave us the same lesson. Request submission first used a `SERIALIZABLE` transaction,
 the textbook answer to "two submissions at once". Under parallel E2E load it failed _unrelated_
 candidates' submissions with serialization errors. A Postgres advisory lock per
