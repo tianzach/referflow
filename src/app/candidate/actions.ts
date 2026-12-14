@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Role } from "@/generated/prisma/enums";
 import type { AssistantFieldErrors } from "@/lib/assistant/input";
 import type { AssistantOutput } from "@/lib/assistant/output";
-import { canSubmitRequest } from "@/lib/auth/policy";
+import { canOpenRequests } from "@/lib/auth/policy";
 import {
   newReferralRequestSchema,
   type NewReferralRequestInput,
@@ -77,7 +77,7 @@ export async function submitRequestAction(
   form: FormData,
 ): Promise<NewRequestState> {
   const user = await requireUser(Role.CANDIDATE);
-  if (!canSubmitRequest(user).ok) redirect("/");
+  if (!canOpenRequests(user).ok) redirect("/");
 
   const values = readValues(form);
   const parsed = newReferralRequestSchema.safeParse(values);
