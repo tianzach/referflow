@@ -2,15 +2,18 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { Role } from "@/generated/prisma/enums";
 import {
   parseReferrerProfile,
   type ProfileFieldErrors,
   type ReferrerProfileForm,
 } from "@/lib/referrals/profile-input";
+import { parseFeedback, parseNote, type FeedbackFieldErrors } from "@/lib/referrals/notes-input";
 import { parseMoveInput } from "@/lib/referrals/referrer-move";
 import { moveRequest, type MoveOutcome } from "@/server/move-request";
 import { saveOwnProfile } from "@/server/referrer-profile";
+import { addInterviewFeedback, addPrivateNote } from "@/server/request-notes";
 import { requireUser } from "@/server/session";
 
 /**
@@ -99,4 +102,59 @@ export async function moveRequestAction(
   if (outcome.ok) return undefined;
   if (outcome.error === "REASON_REQUIRED") return { reasonError: MOVE_ERRORS.REASON_REQUIRED };
   return { formError: MOVE_ERRORS[outcome.error] };
+}
+
+/** The hidden request id on the notes and feedback forms. */
+const requestIdInput = z.string().trim().min(1).max(64);
+const REQUEST_NOT_FOUND = "This request can't be found.";
+
+/** `savedAt` keys the form, so it clears after a save and keeps the text after a refusal. */
+export type NoteFormState = { error?: string; savedAt?: number } | undefined;
+
+/** #36 AC2: authenticate → validate → addPrivateNote (canWritePrivateNote) → refresh. */
+export async function addNoteAction(
+  previous: NoteFormState,
+  form: FormData,
+): Promise<NoteFormState> {
+  const user = await requireUser(Role.REFERRER);
+  const savedAt = previous?.savedAt;
+  const parsed = parseNote({ body: text(form.get("note")) });
+  if (!parsed.ok) return { error: parsed.error.fieldErrors.body, savedAt };
+  const id = requestIdInput.safeParse(form.get("requestId"));
+  if (!id.success) return { error: REQUEST_NOT_FOUND, savedAt };
+
+  const outcome = await addPrivateNote(user, id.data, parsed.value);
+  refresh();
+  return outcome.ok ? { savedAt: Date.now() } : { error: REQUEST_NOT_FOUND, savedAt };
+}
+
+export type FeedbackFormState =
+  { fieldErrors?: FeedbackFieldErrors; error?: string; savedAt?: number } | undefined;
+
+/** #36 AC4: authenticate → validate → addInterviewFeedback (canWriteFeedback) → refresh. */
+export async function addFeedbackAction(
+  previous: FeedbackFormState,
+  form: FormData,
+): Promise<FeedbackFormState> {
+  const user = await requireUser(Role.REFERRER);
+  const savedAt = previous?.savedAt;
+  const parsed = parseFeedback({
+    round: text(form.get("round")),
+    title: text(form.get("title")),
+    body: text(form.get("feedback")),
+  });
+  if (!parsed.ok) return { fieldErrors: parsed.error.fieldErrors, savedAt };
+  const id = requestIdInput.safeParse(form.get("requestId"));
+  if (!id.success) return { error: REQUEST_NOT_FOUND, savedAt };
+
+  const outcome = await addInterviewFeedback(user, id.data, parsed.value);
+  refresh();
+  if (outcome.ok) return { savedAt: Date.now() };
+  return {
+    error:
+      outcome.error === "NOT_REFERRED_YET"
+        ? "You can add feedback once you've referred the candidate."
+        : REQUEST_NOT_FOUND,
+    savedAt,
+  };
 }
