@@ -4,6 +4,7 @@ import {
   canEditReferrerProfile,
   canReadFeedback,
   canReadPrivateNote,
+  canReviewRequest,
   canSubmitRequest,
   canViewRequest,
   canWithdrawRequest,
@@ -180,5 +181,22 @@ describe("#28 AC5: canWithdrawRequest allows only the owning candidate", () => {
     ["a referrer whose id is the owner's", { id: candidate.id, role: Role.REFERRER }],
   ])("%s is FORBIDDEN", (_label, user) => {
     expect(canWithdrawRequest(user, request)).toEqual(FORBIDDEN);
+  });
+});
+
+describe("#34 AC4: canReviewRequest allows only the referrer the request is addressed to", () => {
+  it("the assigned referrer may review it in their queue", () => {
+    expect(canReviewRequest(referrer, request)).toEqual(ALLOWED);
+  });
+
+  it.each([
+    // The owner may view the request, but on their own page; the referrer's page shows the
+    // candidate's email and, later, the referrer's private notes.
+    ["the owning candidate", candidate],
+    ["another candidate", otherCandidate],
+    ["another referrer", otherReferrer],
+    ["a candidate whose id is the referrer's", { id: referrer.id, role: Role.CANDIDATE }],
+  ])("%s is FORBIDDEN", (_label, user) => {
+    expect(canReviewRequest(user, request)).toEqual(FORBIDDEN);
   });
 });
