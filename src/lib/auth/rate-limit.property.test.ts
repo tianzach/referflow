@@ -47,7 +47,7 @@ describe("#56 AC2: the sign-in limit counts exactly the failures inside the wind
     );
   });
 
-  it("when it refuses, retryAt is in the future and an attempt then is allowed", () => {
+  it("when it refuses, retryAt is in the future and the first moment an attempt is allowed", () => {
     fc.assert(
       fc.property(history, ([rateLimit, failureAges]) => {
         const failures = failureAges.map((age) => new Date(NOW - age));
@@ -56,6 +56,9 @@ describe("#56 AC2: the sign-in limit counts exactly the failures inside the wind
 
         expect(result.retryAt.getTime()).toBeGreaterThan(NOW);
         expect(checkSignInRate(failures, result.retryAt, rateLimit).ok).toBe(true);
+        // ...and no later than needed: 1 ms earlier, the attempt is still refused.
+        const justBefore = new Date(result.retryAt.getTime() - 1);
+        expect(checkSignInRate(failures, justBefore, rateLimit).ok).toBe(false);
       }),
       { numRuns: 2000 },
     );

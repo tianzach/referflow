@@ -39,9 +39,16 @@ describe("#56 AC5: the status machine only makes moves it offers", () => {
   });
 
   it("never moves a request out of a terminal status", () => {
+    // The terminal statuses from docs/architecture.md, listed here rather than asked of isTerminal:
+    // an edge added out of DECLINED would also make isTerminal skip it.
+    const terminal = fc.constantFrom(
+      RequestStatus.DECLINED,
+      RequestStatus.OFFER,
+      RequestStatus.CLOSED,
+    );
     fc.assert(
-      fc.property(status, actor, status, reason, (from, who, to, why) => {
-        fc.pre(isTerminal(from));
+      fc.property(terminal, actor, status, reason, (from, who, to, why) => {
+        expect(isTerminal(from)).toBe(true);
         expect(transition({ ...REQUEST, status: from }, who, to, { reason: why }).ok).toBe(false);
         expect(allowedTransitions({ ...REQUEST, status: from }, who)).toEqual([]);
       }),
