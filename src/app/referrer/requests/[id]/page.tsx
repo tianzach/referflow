@@ -6,8 +6,10 @@ import { DateText } from "@/components/date-text";
 import { SiteHeader } from "@/components/site-header";
 import { STATUS_LABELS, StatusBadge } from "@/components/status-badge";
 import { RequestStatus, Role } from "@/generated/prisma/enums";
+import { allowedTransitions } from "@/lib/referrals/status-machine";
 import { getRequestForReferrer, type ReferrerRequestRow } from "@/server/referrer-requests";
 import { requireUser } from "@/server/session";
+import { MoveRequest } from "./move-request";
 
 export const metadata: Metadata = { title: "Referral request" };
 
@@ -50,6 +52,8 @@ async function RequestDetail({ params }: { params: Promise<{ id: string }> }) {
   const request = await getRequestForReferrer(user, id);
   // Someone else's request and an unknown id look the same (AC4), so ids can't be probed.
   if (!request) notFound();
+  // AC1: only the moves the status machine gives this referrer get a button.
+  const moves = allowedTransitions(request, user);
 
   return (
     <article className="mt-4">
@@ -66,6 +70,22 @@ async function RequestDetail({ params }: { params: Promise<{ id: string }> }) {
           <span className="font-medium">You declined:</span> {request.declineReason}
         </p>
       )}
+
+      <section
+        aria-labelledby="move-heading"
+        className="mt-8 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+      >
+        <h2 id="move-heading" className="text-lg font-semibold">
+          Move the request
+        </h2>
+        {moves.length > 0 ? (
+          <MoveRequest key={request.status} requestId={request.id} moves={moves} />
+        ) : (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
+            This request is finished, so there is nothing more to move.
+          </p>
+        )}
+      </section>
 
       <section aria-labelledby="sent-heading" className="mt-8">
         <h2 id="sent-heading" className="text-lg font-semibold">
