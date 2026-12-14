@@ -63,7 +63,14 @@ export function safeCallbackUrl(raw: string | null | undefined, fallback: string
     return fallback;
   }
   if (decoded.startsWith("//") || decoded.includes("\\")) return fallback;
-  const url = new URL(raw, PROBE_ORIGIN);
+  let url: URL;
+  try {
+    url = new URL(raw, PROBE_ORIGIN);
+  } catch {
+    // The parser strips tabs and newlines, so "/\r/" becomes "//" with an empty host, which it
+    // rejects (#56). A callbackUrl it can't parse is never a place to send the user.
+    return fallback;
+  }
   if (url.origin !== PROBE_ORIGIN) return fallback;
   // "/.//evil.example" stays on this origin but its path is "//evil.example", which a browser
   // or router could later read as protocol-relative. Return the parsed path, never the raw text.
