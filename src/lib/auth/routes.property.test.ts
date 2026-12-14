@@ -9,7 +9,8 @@ import { safeCallbackUrl } from "./routes";
  */
 
 const FALLBACK = "/candidate";
-const ORIGIN = "https://referflow-mu.vercel.app";
+/** Where a target is resolved: any site works, since a safe target is a path on it. */
+const ORIGIN = "https://app.example";
 
 const fragment = fc.oneof(
   fc.string({ unit: "binary", maxLength: 8 }),

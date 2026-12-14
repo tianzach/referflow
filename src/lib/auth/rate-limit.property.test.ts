@@ -16,8 +16,8 @@ const limit = fc.record({
 });
 /**
  * A limit with a history of failures: how long before now each happened. A negative age is a
- * clock-skewed future failure, and a third of the ages sit within 2 ms of the window's edge, where
- * an off-by-one would show.
+ * clock-skewed future failure, which counts as inside the window, the safe side. A third of the
+ * ages sit within 2 ms of the window's edge, where an off-by-one would show.
  */
 const history = limit.chain((rateLimit) =>
   fc.tuple(
