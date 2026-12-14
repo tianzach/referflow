@@ -4,10 +4,21 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { FormField, PRIMARY_BUTTON, SelectField, TextAreaField } from "@/components/form-field";
 import type { OpenReferrer } from "@/server/candidate-requests";
 import { submitRequestAction } from "../../actions";
+import { AssistantPanel } from "./assistant-panel";
 
-export function NewRequestForm({ referrers }: { referrers: OpenReferrer[] }) {
+export function NewRequestForm({
+  referrers,
+  assistantOn,
+}: {
+  referrers: OpenReferrer[];
+  assistantOn: boolean;
+}) {
   const [state, dispatch, pending] = useActionState(submitRequestAction, undefined);
   const errors = state?.fieldErrors ?? {};
+
+  // Controlled, so the assistant can read the job description and fill in the note (#50 AC6).
+  const [jobDescription, setJobDescription] = useState("");
+  const [candidateNote, setCandidateNote] = useState("");
 
   // The company list depends on the chosen referrer, so both selects are controlled.
   const [referrerId, setReferrerId] = useState("");
@@ -87,6 +98,13 @@ export function NewRequestForm({ referrers }: { referrers: OpenReferrer[] }) {
         maxLength={20_000}
         hint="Paste the full posting, at least 50 characters."
         error={errors.jobDescription}
+        value={jobDescription}
+        onChange={(event) => setJobDescription(event.target.value)}
+      />
+      <AssistantPanel
+        enabled={assistantOn}
+        jobDescription={jobDescription}
+        onUseBlurb={setCandidateNote}
       />
       <FormField
         name="jobUrl"
@@ -113,6 +131,8 @@ export function NewRequestForm({ referrers }: { referrers: OpenReferrer[] }) {
         rows={3}
         maxLength={1000}
         error={errors.candidateNote}
+        value={candidateNote}
+        onChange={(event) => setCandidateNote(event.target.value)}
       />
       <button type="submit" className={PRIMARY_BUTTON} disabled={pending}>
         {pending ? "Sending…" : "Send request"}

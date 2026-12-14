@@ -37,6 +37,15 @@ npm run dev                   # http://localhost:3000
 environment; a deployment also needs them in its Vercel project settings. The sign-in page has
 "Try as a candidate / referrer" buttons that sign in as the seeded demo accounts.
 
+**AI referral assistant** (Claude Agent SDK, [#50](https://github.com/tianzach/referflow/issues/50)):
+on the new-request page a candidate pastes their background and gets a match score, strengths,
+gaps, a referral note and an interview prep checklist. It runs when `ANTHROPIC_API_KEY` is set, or
+locally with your own Claude Code sign-in: `ASSISTANT_LOCAL_LOGIN=1 npm run dev`. Without either,
+as on the production site, the panel says it is off. Design and safeguards:
+[`docs/architecture.md`](docs/architecture.md#ai-referral-assistant-issue-50).
+
+![The AI referral assistant on the new-request page](docs/screenshots/ai-assistant.png)
+
 | Command                                         | What it does                                      |
 | ----------------------------------------------- | ------------------------------------------------- |
 | `npm run lint && npm run typecheck && npm test` | Gates required before any task is done            |
