@@ -110,6 +110,8 @@ test.describe("AC5: private notes and interview feedback", () => {
       "Round 1: Phone screen",
     );
     await expect(page.getByRole("main")).not.toContainText(secret);
+    // The whole document too, inline RSC payload included, not just the rendered text.
+    expect(await page.content()).not.toContain(secret);
   });
 
   test("a blank note is refused with a message", async ({ page }) => {

@@ -82,6 +82,18 @@ describe("AC2: only the assigned referrer adds private notes, and only their aut
     ]);
   });
 
+  it("never shows the referrer a note someone else wrote on the request", async () => {
+    const { referrer, otherReferrer, id } = await setup("other-author");
+    await db.privateNote.create({
+      data: { requestId: id, authorId: otherReferrer.id, body: "Written by someone else." },
+    });
+    expect(await addPrivateNote(referrer, id, { body: "Mine." })).toEqual({ ok: true });
+
+    const row = await getRequestForReferrer(referrer, id);
+
+    expect(row?.privateNotes.map((note) => note.body)).toEqual(["Mine."]);
+  });
+
   it("refuses the candidate, another referrer and an unknown id, and writes nothing", async () => {
     const { referrer, otherReferrer, candidate, id } = await setup("notes-refused");
 
@@ -103,9 +115,11 @@ describe("AC3: a private note never reaches the candidate", () => {
   it("leaves no trace of a note in anything the candidate's pages load, while feedback does show", async () => {
     const { referrer, candidate, id } = await setup("leak");
     const secret = `SECRET-${run}`;
-    await addPrivateNote(referrer, id, { body: `Weak on algorithms. ${secret}` });
+    expect(await addPrivateNote(referrer, id, { body: `Weak on algorithms. ${secret}` })).toEqual({
+      ok: true,
+    });
     await refer(referrer, id);
-    await addInterviewFeedback(referrer, id, feedback);
+    expect(await addInterviewFeedback(referrer, id, feedback)).toEqual({ ok: true });
 
     const row = await findRequestForCandidatePage(id);
     if (!row) throw new Error("the request should exist");
@@ -125,12 +139,12 @@ describe("AC4: interview feedback comes from the assigned referrer, once the req
       ok: false,
       error: "NOT_REFERRED_YET",
     });
-    await moveRequest(referrer, id, APPROVED);
+    expect(await moveRequest(referrer, id, APPROVED)).toEqual({ ok: true });
     expect(await addInterviewFeedback(referrer, id, feedback)).toEqual({
       ok: false,
       error: "NOT_REFERRED_YET",
     });
-    await moveRequest(referrer, id, REFERRED);
+    expect(await moveRequest(referrer, id, REFERRED)).toEqual({ ok: true });
     expect(await addInterviewFeedback(referrer, id, feedback)).toEqual({ ok: true });
 
     expect(
@@ -159,8 +173,10 @@ describe("AC4: interview feedback comes from the assigned referrer, once the req
   it("lists feedback on the referrer's page by round", async () => {
     const { referrer, id } = await setup("feedback-order");
     await refer(referrer, id);
-    await addInterviewFeedback(referrer, id, { round: 2, title: "Onsite", body: "Strong." });
-    await addInterviewFeedback(referrer, id, feedback);
+    expect(
+      await addInterviewFeedback(referrer, id, { round: 2, title: "Onsite", body: "Strong." }),
+    ).toEqual({ ok: true });
+    expect(await addInterviewFeedback(referrer, id, feedback)).toEqual({ ok: true });
 
     const row = await getRequestForReferrer(referrer, id);
     expect(row?.feedback.map((item) => [item.round, item.title])).toEqual([
