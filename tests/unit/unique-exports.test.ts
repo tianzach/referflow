@@ -7,6 +7,12 @@ import { describe, expect, it } from "vitest";
  * #18 AC2: no two modules under src/lib export a function with the same name. With two, a Server
  * Action that needs both has to alias one import, and a wrong auto-import compiles whenever the
  * argument counts happen to line up.
+ *
+ * The scan reads the syntax only, and sees the two ways src/lib exports a function:
+ * `export function f` and `export const f = () => …` (or a function expression). It doesn't see
+ * `export { f }`, a default export, or a const built by a call such as `wrap(() => …)`. No function
+ * in src/lib is exported those ways today (the consts built by a call are Zod schemas), so the
+ * first module that does needs this scan widened.
  */
 
 const LIB = path.resolve(__dirname, "../../src/lib");
