@@ -96,6 +96,16 @@ describe("#56 AC4: name matching ignores letter case and spacing", () => {
     );
   });
 
+  it("gives a key in small letters", () => {
+    // Matching would still work with a key in capitals; this pins the documented form.
+    fc.assert(
+      fc.property(name, (text) => {
+        expect(normalize(text)).toBe(normalize(text).toLowerCase());
+      }),
+      { numRuns: 1000, examples: [["Jane STREET"]] },
+    );
+  });
+
   it("gives the same key whatever the spacing around and between words", () => {
     const word = fc.stringMatching(/^[A-Za-z0-9&.'-]{1,10}$/);
     fc.assert(
