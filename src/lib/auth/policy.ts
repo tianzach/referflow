@@ -77,10 +77,11 @@ export function canEditReferrerProfile(
 }
 
 /**
- * Only candidates open referral requests (AC7). This is the role check; the quota and duplicate
- * guard for a specific referrer is `canSubmitRequest` in `src/lib/referrals/quota.ts`.
+ * Only candidates open referral requests (AC7). This is the role check. The quota and duplicate
+ * guard for a specific referrer is `canSubmitRequest` in `src/lib/referrals/quota.ts`, so this one
+ * has a name of its own (#18).
  */
-export function canSubmitRequest(user: SessionUser): PolicyResult {
+export function canOpenRequests(user: SessionUser): PolicyResult {
   return allowIf(user.role === Role.CANDIDATE);
 }
 
