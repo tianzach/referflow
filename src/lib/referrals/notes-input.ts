@@ -12,9 +12,16 @@ export type FeedbackFieldErrors = Partial<Record<keyof FeedbackForm, string>>;
 export type FeedbackResult =
   { ok: true; value: FeedbackInput } | { ok: false; error: { fieldErrors: FeedbackFieldErrors } };
 
-/** A required, trimmed text field with one message when blank and one when too long. */
+/**
+ * A required, trimmed text field with one message when blank and one when too long. Line breaks
+ * become LF first: browsers count a textarea's line break as one character for maxLength but
+ * submit it as CRLF, so the limit here matches what the referrer could type.
+ */
 function text(max: number, blank: string, tooLong: string) {
-  return z.string().trim().min(1, blank).max(max, tooLong);
+  return z
+    .string()
+    .transform((value) => value.replace(/\r\n?/g, "\n"))
+    .pipe(z.string().trim().min(1, blank).max(max, tooLong));
 }
 
 const noteBody = text(5000, "Write the note first.", "Keep the note to 5,000 characters.");
