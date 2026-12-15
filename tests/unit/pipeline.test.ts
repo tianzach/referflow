@@ -114,6 +114,12 @@ describe("AC2/AC6: pipeline gates", () => {
     },
   );
 
+  // #50: the assistant's Claude Code binary is about 300 MB, and Vercel refuses any uploaded file
+  // over 100 MB. An archive is uploaded in gzipped parts of at most 100 MB.
+  it.each(["preview", "production"])("%s uploads the build as an archive", (job) => {
+    expect(ci[job]).toMatch(/vercel deploy --prebuilt [^\n]*--archive=tgz/);
+  });
+
   it("scans the full history with a pinned, checksum-verified gitleaks", () => {
     expect(ci.secrets).toContain("fetch-depth: 0");
     expect(ci.secrets).toContain("sha256sum --check --strict");
