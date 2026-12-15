@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { SECONDARY_BUTTON } from "@/components/form-field";
+import type { AssistantAuthor } from "@/lib/assistant/mode";
 import type { AssistantOutput } from "@/lib/assistant/output";
 import { analyzeWithAssistantAction, type AssistantState } from "../../actions";
 
@@ -16,13 +17,14 @@ const MUTED = "text-sm text-zinc-600 dark:text-zinc-300";
  * background the candidate pastes here, and suggests a note the candidate can copy into the form.
  * Nothing is sent to the referrer: the candidate edits the note and sends the request themselves.
  * The background textarea has no `name`, so it never travels with the request itself.
+ * `writtenBy` names the model behind it (#68 AC4); null means the assistant is off.
  */
 export function AssistantPanel({
-  enabled,
+  writtenBy,
   jobDescription,
   onUseBlurb,
 }: {
-  enabled: boolean;
+  writtenBy: AssistantAuthor | null;
   jobDescription: string;
   onUseBlurb: (blurb: string) => void;
 }) {
@@ -30,7 +32,7 @@ export function AssistantPanel({
   const [state, setState] = useState<AssistantState | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (!enabled) {
+  if (writtenBy === null) {
     return (
       <section aria-labelledby="assistant-heading" className={PANEL}>
         <h2 id="assistant-heading" className={HEADING}>
@@ -96,7 +98,9 @@ export function AssistantPanel({
           {state.message}
         </p>
       )}
-      {state?.status === "ok" && <Analysis value={state.value} onUseBlurb={onUseBlurb} />}
+      {state?.status === "ok" && (
+        <Analysis value={state.value} writtenBy={writtenBy} onUseBlurb={onUseBlurb} />
+      )}
     </section>
   );
 }
@@ -104,9 +108,11 @@ export function AssistantPanel({
 /** The validated analysis, rendered as text only. */
 function Analysis({
   value,
+  writtenBy,
   onUseBlurb,
 }: {
   value: AssistantOutput;
+  writtenBy: AssistantAuthor;
   onUseBlurb: (blurb: string) => void;
 }) {
   return (
@@ -129,7 +135,7 @@ function Analysis({
       </button>
       <List title="Interview prep checklist" items={value.prepChecklist} ordered />
       <p className="mt-3 text-xs text-zinc-500">
-        Written by Claude. Check it before you use it: it only knows what you pasted.
+        Written by {writtenBy}. Check it before you use it: it only knows what you pasted.
       </p>
     </div>
   );
