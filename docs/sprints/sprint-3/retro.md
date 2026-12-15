@@ -55,10 +55,10 @@
 - **Commits** (non-merge, all branches, Dec 11–13): Zheqi 44 (8 on Dec 11, 36 on Dec 13), Zichen 20
   (all on Dec 11), Dependabot 3. Neither partner committed on Dec 12. Zheqi had no GitHub activity
   from 12:18 am on Dec 11 to 6:27 pm on Dec 13.
-- **Standups** on [#42](https://github.com/tianzach/referflow/issues/42), as of Dec 13, 11 pm:
+- **Standups** on [#42](https://github.com/tianzach/referflow/issues/42), as of Dec 14, 8:35 pm:
   - Zichen 3 (Dec 11, Dec 12, Dec 13).
-  - Zheqi 2 (both on Dec 13).
-  - The target is 3 each by Dec 14.
+  - Zheqi 3 (two on Dec 13, one on Dec 14).
+  - Both reached the target of 3 each by Dec 14.
 
 ## Planning decisions, and how they turned out
 
@@ -82,7 +82,7 @@
    - ✅ Zichen reviewed the stack in about 17 hours.
    - ❌ Zheqi's reviews took about 50 hours, and the fixes on the stack took about 49 hours after
      the reviews.
-3. **Standups, 3 each by Dec 14:** ✅ Zichen. Zheqi has 2 of 3 as of Dec 13.
+3. **Standups, 3 each by Dec 14:** ✅ Zichen. ✅ Zheqi, but two of the three came on Dec 13.
 4. **Smaller PRs, one at a time:** partly.
    - #51 and #57 both changed the lockfile and conflicted. Test-merging found it before either
      merged, and Zheqi merged `main` into #57 after #51 landed.
