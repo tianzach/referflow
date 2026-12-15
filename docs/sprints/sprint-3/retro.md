@@ -70,7 +70,8 @@
    docs.
 3. **Deliverables split:** as proposed.
    - Zichen drafted the blog post, the video script, the showcase answers and the evidence index.
-   - Zheqi wrote blog section 6 and updated the index after the merges.
+   - Zheqi wrote blog section 6, added a paragraph to section 4 on the property tests (#61), and
+     updated the index after the merges.
    - Each wrote their own reflection.
    - Recording is on Dec 14.
 
@@ -107,7 +108,20 @@
 
 **Zheqi:**
 
-- _to fill in_
+- Every fix for Zichen's four blocking items came back as a test I had first seen fail, and that
+  habit kept finding tests that couldn't. The quota race test ("with one slot left, 10 approvals at
+  once approve exactly one") passed with the advisory lock removed. Prisma opens connections on
+  demand, so the approvals never overlapped. With ten connections opened first, all ten got through
+  without the lock.
+- The property tests (#57) found two bugs in `main` that a 100% Stryker score had let through: a
+  `callbackUrl` of `/\r/` crashed sign-in after a correct password, and the capital `ẞ` didn't
+  match `ß` in company names. Each got its own red → green pair. #62 then sharpened the two
+  properties that Zichen's review showed a mutant could slip past.
+- Before the merge evening I merged all eleven open PRs into one local branch and ran the whole
+  suite on it: 699 unit, 45 integration and 62 E2E tests, and Stryker at 922/922. It predicted all
+  three conflicts. I fixed the two on my side (#57's lockfile and #59's import) within minutes of
+  #51 merging.
+- My last two backlog items, #17 and #18, went in before the freeze, each red → green (#58, #59).
 
 ## What didn't go well
 
@@ -124,7 +138,18 @@
 
 **Zheqi:**
 
-- _to fill in_
+- I went quiet from 12:18 am on Dec 11 to 6:27 pm on Dec 13. Zichen's PRs waited about 50 hours
+  for my review (#47 waited 66), and my fixes to the stack came 49 hours after his reviews. So our
+  Sprint 2 action item on 24-hour reviews failed on my side, and both roles were on production for
+  only one evening before the video.
+- My first Sprint 3 standup came on Dec 13, and two of my three landed on the same day. That's the
+  Sprint 2 gap again, not the daily rhythm we agreed on.
+- I opened eight PRs in one evening, which moved the review load onto Zichen on the last night.
+  Twice my push landed seconds after he had merged the PR (#54 and #57), so those commits needed
+  follow-up PRs (#61 and #62). A one-line "one more commit coming" on the PR would have avoided
+  both.
+- The stack of four PRs meant every review fix had to be merged up through the branches above it,
+  and #58 and #59 had to be stacked on #43 to get in before the freeze.
 
 ## If there were a Sprint 4
 
