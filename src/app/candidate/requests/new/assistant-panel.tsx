@@ -76,6 +76,8 @@ export function AssistantPanel({
       />
       <p id="assistant-background-hint" className="mt-1 text-xs text-zinc-500">
         Plain text, 50 to 8,000 characters. Your resume link is never sent to the assistant.
+        {writtenBy === "Gemini" &&
+          " This goes to Google’s Gemini API, and Google may use it to improve its products, so leave out your name, email and phone number."}
       </p>
       {fieldErrors.background && (
         <p className="mt-1 text-sm text-red-700 dark:text-red-300">{fieldErrors.background}</p>
