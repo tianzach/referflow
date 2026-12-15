@@ -17,7 +17,7 @@ flowchart LR
   N --> P[Policy layer<br/>src/lib/auth]
   N --> D[Domain layer<br/>src/lib/referrals, src/lib/assistant]
   N --> DB[(PostgreSQL 17<br/>Prisma 7)]
-  N --> AI[Claude Agent SDK]
+  N --> AI[AI assistant<br/>Claude Agent SDK or Gemini API]
 ```
 
 ## Run it
