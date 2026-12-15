@@ -6,6 +6,9 @@ A referral and interview collaboration hub. **Candidates** submit structured ref
 cover and a monthly quota, work a review queue, and leave private notes plus feedback the candidate
 can see.
 
+**Live:** https://referflow-mu.vercel.app. On the sign-in page, "Try as a candidate" and "Try as a
+referrer" sign in as the shared demo accounts, so no sign-up is needed.
+
 - Product scope: [`docs/PRD.md`](docs/PRD.md)
 - Architecture and domain model: [`docs/architecture.md`](docs/architecture.md)
 - Conventions for Claude Code and humans: [`CLAUDE.md`](CLAUDE.md)
@@ -183,3 +186,6 @@ audit)`, `Secrets scan (Gitleaks)`, `SAST (CodeQL)` and `CodeQL` (the code-scann
 - **HW4, Claude Code workflow and TDD:** [`docs/hw4/README.md`](docs/hw4/README.md)
 - **HW5, custom skill and MCP integration:** [`docs/hw5/README.md`](docs/hw5/README.md), with the
   retrospective in [`docs/hw5/retrospective.md`](docs/hw5/retrospective.md)
+- **Project 3:** [`docs/p3/README.md`](docs/p3/README.md) maps each checklist item to its evidence.
+  The video and blog links are in [`docs/p3/showcase.md`](docs/p3/showcase.md), and the sprint
+  plans, retros and standups in [`docs/sprints/`](docs/sprints/README.md).
