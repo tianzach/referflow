@@ -41,7 +41,7 @@ environment; a deployment also needs them in its Vercel project settings. The si
 on the new-request page a candidate pastes their background and gets a match score, strengths,
 gaps, a referral note and an interview prep checklist. It runs when `ANTHROPIC_API_KEY` is set, or
 locally with your own Claude Code sign-in: `ASSISTANT_LOCAL_LOGIN=1 npm run dev`. Without either,
-as on the production site, the panel says it is off. Design and safeguards:
+the panel says it is off. The production site has a key, so it runs there. Design and safeguards:
 [`docs/architecture.md`](docs/architecture.md#ai-referral-assistant-issue-50).
 
 ![The AI referral assistant on the new-request page](docs/screenshots/ai-assistant.png)

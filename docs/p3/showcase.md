@@ -37,5 +37,6 @@ Zod 4, Vitest, Playwright, Stryker, the Claude Agent SDK, Vercel and GitHub Acti
 
 - The demo buttons sign in as seeded accounts. They only ever see each other: test accounts and
   real accounts can't reach each other (#48).
-- The AI assistant is off on the public deployment, because it would need a paid API key. The video
-  shows it running locally; the README explains how to turn it on.
+- The AI assistant runs on the public deployment with a paid API key. Each candidate gets five runs
+  an hour, and everyone who presses "Try as a candidate" shares the demo candidate's five. If they
+  are used up, sign up as a candidate with an `@example.com` email to get your own.

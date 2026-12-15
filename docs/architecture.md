@@ -148,8 +148,12 @@ sequenceDiagram
   note field. Nothing is sent to the referrer until the candidate sends the request.
 - **Credentials:** `assistantMode` is `api_key` with `ANTHROPIC_API_KEY`, `local_login` with
   `ASSISTANT_LOCAL_LOGIN=1` outside production (the developer's own Claude Code sign-in, for
-  development and the demo video), and `off` otherwise. Production has no key, so there the
-  panel says the assistant is off and the SDK is never imported.
+  development and the demo video), and `off` otherwise. Production runs with an API key. Without
+  one, the panel says the assistant is off and the SDK is never imported.
+- **Deployment:** the SDK runs Claude Code as a native binary of about 300 MB, from a package whose
+  name it builds at run time (`@anthropic-ai/claude-agent-sdk-<os>-<arch>`). File tracing can't
+  follow that, so `next.config.ts` adds the Linux x64 package to the new-request page's trace.
+  That page then deploys as a Vercel large function (the standard limit is 250 MB).
 - **Untrusted input and output:** the job description and background go only into the user
   message, inside `<job_description>` / `<candidate_background>` tags, with tag lookalikes
   neutralized. The agent has no tools, loads no settings or `CLAUDE.md`, runs in an empty

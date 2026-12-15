@@ -9,8 +9,9 @@ budget, not a cue sheet.
 
 1. **Merge first.** The referrer stack (#39 → #40 → #41 → #43), the sandbox fix (#49) and the
    assistant (#51) should be on `main`, and the production deploy should be green.
-2. **Run the app locally with the assistant on.** Production has no Anthropic key, so the assistant
-   shows "isn't turned on for this site" there. Record the app part on `localhost:3000`:
+2. **Record the app on the live site.** https://referflow-mu.vercel.app runs the assistant with an
+   API key. If the panel there says "isn't turned on for this site", record the app part on
+   `localhost:3000` instead:
    ```bash
    docker compose up -d && npm run db:migrate && npm run db:seed
    ASSISTANT_LOCAL_LOGIN=1 npm run dev
