@@ -136,6 +136,7 @@ sequenceDiagram
   A->>S: untrusted input
   S->>S: canUseAssistant → assistantMode → parseAssistantInput
   S->>DB: advisory lock, count runs in the last hour, log this run
+  Note over S,G: runAssistantModel picks the runner by mode, gemini → runGeminiAssistant (issue 68)
   S->>G: fixed system prompt + tagged user blocks
   G->>G: query(): no tools, no settings, temp cwd, JSON schema, 60 s, $0.50
   G-->>S: structured output (or an error code)
@@ -148,8 +149,18 @@ sequenceDiagram
   note field. Nothing is sent to the referrer until the candidate sends the request.
 - **Credentials:** `assistantMode` is `api_key` with `ANTHROPIC_API_KEY`, `local_login` with
   `ASSISTANT_LOCAL_LOGIN=1` outside production (the developer's own Claude Code sign-in, for
-  development and the demo video), and `off` otherwise. Production has no key, so there the
-  panel says the assistant is off and the SDK is never imported.
+  development and the demo video), `gemini` with `GEMINI_API_KEY` when neither applies (#68), and
+  `off` otherwise. Production has only a Gemini key: a claude.ai plan can't serve other people
+  (the Agent SDK docs forbid offering claude.ai login or rate limits in products), and we don't
+  pay for an Anthropic key. With the assistant off, no model client is imported at all.
+- **Gemini (#68):** `runGeminiAssistant` posts the same system prompt, tagged user message and
+  output JSON Schema to the Gemini REST API's `generateContent` (no SDK dependency), with no tools
+  and the key in the `x-goog-api-key` header. It tries `gemini-3.5-flash-lite`, then
+  `gemini-3.5-flash`, while a model answers 429 or 5xx or can't be reached, all within the same
+  60 s limit; any other status, a finish other than `STOP` or an empty answer returns
+  `AGENT_FAILED`. The answer goes through the same `parseAssistantOutput`, and the panel says
+  "Written by Gemini". Google may use what is sent with an unpaid Gemini key to improve its
+  products, so the graders' notes ask people not to paste personal information.
 - **Untrusted input and output:** the job description and background go only into the user
   message, inside `<job_description>` / `<candidate_background>` tags, with tag lookalikes
   neutralized. The agent has no tools, loads no settings or `CLAUDE.md`, runs in an empty
@@ -158,10 +169,10 @@ sequenceDiagram
   Resume and job links are never sent, so nothing is fetched (A10).
 - **Cost:** 5 runs per candidate per hour (`ASSISTANT_RUN_LIMIT`, enforced with `AssistantRun`
   under a per-candidate advisory lock, so parallel runs count each other), `maxTurns` 3,
-  `maxBudgetUsd` 0.50 and a 60-second abort per run. `AssistantRun` stores only who ran it and
-  when.
-- **Logs:** error codes and field paths only. SDK errors can quote model text, so their messages
-  are not logged.
+  `maxBudgetUsd` 0.50 and a 60-second abort per run (Gemini: at most one request per model tried,
+  `maxOutputTokens` 8192, the same 60 s). `AssistantRun` stores only who ran it and when.
+- **Logs:** error codes and field paths only, and for Gemini the model, HTTP status or finish
+  reason. SDK errors and Gemini replies can quote model or user text, so they are not logged.
 
 ## Key decisions
 

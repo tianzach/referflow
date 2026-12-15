@@ -37,5 +37,8 @@ Zod 4, Vitest, Playwright, Stryker, the Claude Agent SDK, Vercel and GitHub Acti
 
 - The demo buttons sign in as seeded accounts. They only ever see each other: test accounts and
   real accounts can't reach each other (#48).
-- The AI assistant is off on the public deployment, because it would need a paid API key. The video
-  shows it running locally; the README explains how to turn it on.
+- The AI assistant runs on the public deployment with Google's Gemini API (#68). The Claude Agent
+  SDK version needs an Anthropic key or a local Claude sign-in (see the README). Each candidate gets
+  five runs an hour, and everyone who presses "Try as a candidate" shares the demo candidate's
+  five; if they're used up, sign up as a candidate with an `@example.com` email. Please don't paste
+  personal information: Google may use what is sent with an unpaid Gemini key.

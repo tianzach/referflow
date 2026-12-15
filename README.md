@@ -39,9 +39,11 @@ environment; a deployment also needs them in its Vercel project settings. The si
 
 **AI referral assistant** (Claude Agent SDK, [#50](https://github.com/tianzach/referflow/issues/50)):
 on the new-request page a candidate pastes their background and gets a match score, strengths,
-gaps, a referral note and an interview prep checklist. It runs when `ANTHROPIC_API_KEY` is set, or
-locally with your own Claude Code sign-in: `ASSISTANT_LOCAL_LOGIN=1 npm run dev`. Without either,
-as on the production site, the panel says it is off. Design and safeguards:
+gaps, a referral note and an interview prep checklist. It runs on the Claude Agent SDK when
+`ANTHROPIC_API_KEY` is set, or locally with your own Claude Code sign-in:
+`ASSISTANT_LOCAL_LOGIN=1 npm run dev`. With only `GEMINI_API_KEY` set, as on the production site,
+it runs on Google's Gemini API instead ([#68](https://github.com/tianzach/referflow/issues/68)).
+With none of them, the panel says it is off. Design and safeguards:
 [`docs/architecture.md`](docs/architecture.md#ai-referral-assistant-issue-50).
 
 ![The AI referral assistant on the new-request page](docs/screenshots/ai-assistant.png)
