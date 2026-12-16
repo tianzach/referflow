@@ -6,14 +6,14 @@ linked by number. PRs still open when this was written are marked "open"._
 
 ## Deliverables in this folder
 
-| File                                             | What                                                      |
-| ------------------------------------------------ | --------------------------------------------------------- |
-| [`blog-post.md`](./blog-post.md)                 | Draft of the pair blog post (publish on dev.to or Medium) |
-| [`demo-video-script.md`](./demo-video-script.md) | Script and shot list for the 5–10 minute demo video       |
-| [`showcase.md`](./showcase.md)                   | Answers for the showcase Google Form                      |
-| [`thumbnail.png`](./thumbnail.png)               | 1280×720 thumbnail for the showcase                       |
-| [`reflection-zichen.md`](./reflection-zichen.md) | Zichen's individual reflection (about 500 words)          |
-| [`reflection-zheqi.md`](./reflection-zheqi.md)   | Zheqi's individual reflection (about 500 words)           |
+| File                                             | What                                                                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`blog-post.md`](./blog-post.md)                 | The pair blog post, [published on dev.to](https://dev.to/zheqi_lv_b61e376e2dab34d7/what-we-learned-building-a-full-stack-app-as-a-pair-with-claude-code-586h) |
+| [`demo-video-script.md`](./demo-video-script.md) | Script and shot list for the demo video ([the video](https://drive.google.com/file/d/1jdE66Xi9AV0ww9eLhwWWUvx88TurVMQs/view))                                 |
+| [`showcase.md`](./showcase.md)                   | Answers for the showcase Google Form                                                                                                                          |
+| [`thumbnail.png`](./thumbnail.png)               | 1280×720 thumbnail for the showcase                                                                                                                           |
+| [`reflection-zichen.md`](./reflection-zichen.md) | Zichen's individual reflection (about 500 words)                                                                                                              |
+| [`reflection-zheqi.md`](./reflection-zheqi.md)   | Zheqi's individual reflection (about 500 words)                                                                                                               |
 
 ## 1. Application quality and architecture
 
