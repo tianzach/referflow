@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
-import type { AssistantMode } from "@/lib/assistant/mode";
+import type { ClaudeMode } from "@/lib/assistant/mode";
 import { ASSISTANT_OUTPUT_JSON_SCHEMA, type AssistantPrompt } from "@/lib/assistant/prompt";
 
 /** The model the assistant runs on. */
@@ -24,7 +24,7 @@ const FAILED: AgentRun = { ok: false, error: "AGENT_FAILED" };
  * (database URL, AUTH_SECRET, demo password) reach it (A05). With `local_login` there is no key,
  * so the process uses the developer's own Claude Code sign-in from their home directory.
  */
-function agentEnv(mode: Exclude<AssistantMode, "off">): Record<string, string | undefined> {
+function agentEnv(mode: ClaudeMode): Record<string, string | undefined> {
   const { PATH, HOME, USER, LOGNAME, TMPDIR, LANG } = process.env;
   return {
     PATH,
@@ -47,7 +47,7 @@ function agentEnv(mode: Exclude<AssistantMode, "off">): Record<string, string | 
  */
 export async function runAssistantAgent(
   prompt: AssistantPrompt,
-  mode: Exclude<AssistantMode, "off">,
+  mode: ClaudeMode,
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<AgentRun> {
   const abortController = new AbortController();

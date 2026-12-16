@@ -2,16 +2,17 @@
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { FormField, PRIMARY_BUTTON, SelectField, TextAreaField } from "@/components/form-field";
+import type { AssistantAuthor } from "@/lib/assistant/mode";
 import type { OpenReferrer } from "@/server/candidate-requests";
 import { submitRequestAction } from "../../actions";
 import { AssistantPanel } from "./assistant-panel";
 
 export function NewRequestForm({
   referrers,
-  assistantOn,
+  assistantBy,
 }: {
   referrers: OpenReferrer[];
-  assistantOn: boolean;
+  assistantBy: AssistantAuthor | null;
 }) {
   const [state, dispatch, pending] = useActionState(submitRequestAction, undefined);
   const errors = state?.fieldErrors ?? {};
@@ -102,7 +103,7 @@ export function NewRequestForm({
         onChange={(event) => setJobDescription(event.target.value)}
       />
       <AssistantPanel
-        enabled={assistantOn}
+        writtenBy={assistantBy}
         jobDescription={jobDescription}
         onUseBlurb={setCandidateNote}
       />

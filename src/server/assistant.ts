@@ -6,8 +6,9 @@ import { parseAssistantOutput, type AssistantOutput } from "@/lib/assistant/outp
 import { buildAssistantPrompt, type AssistantPrompt } from "@/lib/assistant/prompt";
 import { db } from "@/lib/db";
 import type { AgentRun } from "./assistant-agent";
+import { runAssistantModel } from "./assistant-runner";
 
-/** Runs the agent once. The real one is `runAssistantAgent`; tests pass a fake. */
+/** Runs the assistant once. The real one is `runAssistantModel`; tests pass a fake. */
 export type AgentRunner = (
   prompt: AssistantPrompt,
   mode: Exclude<AssistantMode, "off">,
@@ -20,11 +21,6 @@ export type AnalyzeOutcome =
   | { ok: false; error: "FORBIDDEN" | "OFF" | "AGENT_FAILED" | "INVALID_OUTPUT" };
 
 type Dependencies = { mode?: AssistantMode; runAgent?: AgentRunner; now?: () => Date };
-
-const runWithSdk: AgentRunner = async (prompt, mode) => {
-  const { runAssistantAgent } = await import("./assistant-agent");
-  return runAssistantAgent(prompt, mode);
-};
 
 /**
  * AC4: log this run unless the candidate already has 5 in the last hour. A transaction-scoped
@@ -68,7 +64,7 @@ export async function analyzeForCandidate(
   rawInput: unknown,
   {
     mode = assistantMode(process.env),
-    runAgent = runWithSdk,
+    runAgent = runAssistantModel,
     now = () => new Date(),
   }: Dependencies = {},
 ): Promise<AnalyzeOutcome> {

@@ -9,8 +9,9 @@ budget, not a cue sheet.
 
 1. **Merge first.** The referrer stack (#39 → #40 → #41 → #43), the sandbox fix (#49) and the
    assistant (#51) should be on `main`, and the production deploy should be green.
-2. **Run the app locally with the assistant on.** Production has no Anthropic key, so the assistant
-   shows "isn't turned on for this site" there. Record the app part on `localhost:3000`:
+2. **Pick where to record the app part.** The live site runs the assistant on Google's Gemini API
+   (#68), so the whole demo can be recorded there; at 1:25, say Gemini instead of the Agent SDK.
+   To show the Claude Agent SDK version, record the app part on `localhost:3000` instead:
    ```bash
    docker compose up -d && npm run db:migrate && npm run db:seed
    ASSISTANT_LOCAL_LOGIN=1 npm run dev
