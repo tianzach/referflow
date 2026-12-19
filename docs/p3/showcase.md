@@ -2,16 +2,16 @@
 
 Copy these into the form.
 
-| Field        | Answer                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Project name | ReferFlow                                                                                                          |
-| Team         | Zichen Tian, Zheqi Lv                                                                                              |
-| Tagline      | A referral and interview tracker for candidates and referrers, built with Claude Code                              |
-| Live app     | https://referflow-mu.vercel.app (use "Try as a candidate" or "Try as a referrer")                                  |
-| Repository   | https://github.com/tianzach/referflow                                                                              |
-| Demo video   | https://drive.google.com/file/d/1jdE66Xi9AV0ww9eLhwWWUvx88TurVMQs/view                                             |
-| Blog post    | https://dev.to/zheqi_lv_b61e376e2dab34d7/what-we-learned-building-a-full-stack-app-as-a-pair-with-claude-code-586h |
-| Thumbnail    | [`thumbnail.png`](./thumbnail.png) (1280×720)                                                                      |
+| Field        | Answer                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Project name | ReferFlow                                                                                                                                                                            |
+| Team         | Zichen Tian, Zheqi Lv                                                                                                                                                                |
+| Tagline      | A referral and interview tracker for candidates and referrers, built with Claude Code                                                                                                |
+| Live app     | https://referflow-mu.vercel.app (use "Try as a candidate" or "Try as a referrer")                                                                                                    |
+| Repository   | https://github.com/tianzach/referflow                                                                                                                                                |
+| Demo video   | https://drive.google.com/file/d/1jdE66Xi9AV0ww9eLhwWWUvx88TurVMQs/view                                                                                                               |
+| Blog post    | https://dev.to/zheqi_lv_b61e376e2dab34d7/what-we-learned-building-a-full-stack-app-as-a-pair-with-claude-code-586h                                                                   |
+| Thumbnail    | https://raw.githubusercontent.com/tianzach/referflow/main/docs/p3/thumbnail-480.png (480×270, the form wants under 500 px); full size: [`thumbnail.png`](./thumbnail.png) (1280×720) |
 
 ## Short description (about 50 words)
 
